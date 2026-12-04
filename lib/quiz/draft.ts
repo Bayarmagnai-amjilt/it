@@ -1,6 +1,6 @@
 // The quiz editor's working copy, and its conversion to and from what the
 // database stores. Self-contained (relative imports) so the tests can load it.
-import type { AnswerKey, PublicQuestion, QuestionContent, QuestionType, TextItem } from './types.ts';
+import { BLOOM_LEVELS, type AnswerKey, type BloomLevel, type PublicQuestion, type QuestionContent, type QuestionType, type TextItem } from './types.ts';
 
 export interface DraftOption {
   id: string;
@@ -30,6 +30,9 @@ export interface DraftQuestion {
   accepted: string[];
   items: TextItem[];
   pairs: DraftPair[];
+  /** blueprint row (topic), e.g. "2.1"; empty = none */
+  blueprintRow: string;
+  level: BloomLevel | null;
 }
 
 export interface QuizDraft {
@@ -79,6 +82,8 @@ export function emptyQuestion(type: QuestionType = 'single_choice'): DraftQuesti
       { id: randomId(), text: '' },
     ],
     pairs: [pair(), pair(), pair()],
+    blueprintRow: '',
+    level: null,
   };
 }
 
@@ -89,7 +94,20 @@ export function changeType(q: DraftQuestion, type: QuestionType): DraftQuestion 
     type === 'single_choice'
       ? q.options.map((o, i) => ({ ...o, correct: i === Math.max(0, q.options.findIndex((x) => x.correct)) }))
       : q.options;
-  return { ...fresh, key: q.key, id: q.id, type, text: q.text, image: q.image, timeLimit: q.timeLimit, points: q.points, explanation: q.explanation, options };
+  return {
+    ...fresh,
+    key: q.key,
+    id: q.id,
+    type,
+    text: q.text,
+    image: q.image,
+    timeLimit: q.timeLimit,
+    points: q.points,
+    explanation: q.explanation,
+    options,
+    blueprintRow: q.blueprintRow,
+    level: q.level,
+  };
 }
 
 export function emptyDraft(): QuizDraft {
@@ -157,6 +175,8 @@ export interface QuestionPayload {
   explanation: string;
   time_limit: number | null;
   points: number;
+  blueprint_row: string | null;
+  level: BloomLevel | null;
 }
 
 export interface QuizPayload {
@@ -208,6 +228,8 @@ export function toPayload(draft: QuizDraft, allowImage: (url: string) => boolean
         explanation: clean(q.explanation, 1000),
         time_limit: limit,
         points: Math.min(100, Math.max(0, Math.round(Number(q.points) || 0))),
+        blueprint_row: clean(q.blueprintRow ?? '', 40) || null,
+        level: q.level && BLOOM_LEVELS.includes(q.level) ? q.level : null,
       };
     }),
   };
@@ -225,6 +247,8 @@ export function fromQuestion(pq: PublicQuestion): DraftQuestion {
   q.timeLimit = pq.time_limit;
   q.points = Number(pq.points);
   q.explanation = pq.explanation ?? '';
+  q.blueprintRow = pq.blueprint_row ?? '';
+  q.level = pq.level ?? null;
   if (pq.type === 'single_choice' || pq.type === 'multi_choice') {
     const right = Array.isArray(key.correct) ? key.correct : [key.correct];
     q.options = (pq.content.options ?? []).map((o) => ({ id: o.id, text: o.text, correct: right.includes(o.id) }));

@@ -7,7 +7,7 @@ import { saveQuiz, uploadQuizImage } from '@/features/quizzes/actions';
 import { isQuizImageUrl, QUIZ_IMAGE_PIXELS } from '@/lib/constants';
 import { fill } from '@/lib/errors';
 import { changeType, cleanDuration, emptyQuestion, MAX_DURATION_MIN, MAX_OPTIONS, MAX_QUESTIONS, randomId, TIME_LIMITS, type DraftQuestion, type QuizDraft } from '@/lib/quiz/draft';
-import { QUESTION_TYPES, type QuestionType } from '@/lib/quiz/types';
+import { BLOOM_LEVELS, QUESTION_TYPES, type BloomLevel, type QuestionType } from '@/lib/quiz/types';
 import { shrinkImage } from '@/lib/shrink-image';
 import { mn } from '@/locales/mn';
 import { optionColor, optionLetter } from './theme';
@@ -198,6 +198,21 @@ function QuestionCard({
         </Field>
         <Field label={mn.quiz.points}>
           <Input type="number" min={0} max={100} value={q.points} onChange={(e) => set({ points: Number(e.target.value) })} />
+        </Field>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-[9rem_1fr]">
+        <Field label={mn.quiz.blueprintRow}>
+          <Input value={q.blueprintRow} maxLength={40} placeholder={mn.quiz.blueprintRowPlaceholder} onChange={(e) => set({ blueprintRow: e.target.value })} />
+        </Field>
+        <Field label={mn.quiz.level}>
+          <Select value={q.level ?? ''} onChange={(e) => set({ level: (e.target.value || null) as BloomLevel | null })}>
+            <option value="">{mn.quiz.noLevel}</option>
+            {BLOOM_LEVELS.map((l) => (
+              <option key={l} value={l}>
+                {mn.quiz.levelShort[l]} — {mn.quiz.levels[l]}
+              </option>
+            ))}
+          </Select>
         </Field>
       </div>
 

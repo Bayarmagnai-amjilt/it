@@ -15,6 +15,7 @@ export interface Reveal {
 /**
  * One question, ready to answer. `onSubmit` missing = read-only (the projector);
  * `reveal` = the question is over: show the right answer next to the student's.
+ * `previous` = the student's earlier answer, shown picked so it can be changed.
  * Give it key={question.id} so a new question starts with a clean slate.
  */
 export function QuestionView({
@@ -23,12 +24,14 @@ export function QuestionView({
   disabled = false,
   reveal = null,
   big = false,
+  previous = null,
 }: {
   question: PublicQuestion;
   onSubmit?: (response: Response) => void;
   disabled?: boolean;
   reveal?: Reveal | null;
   big?: boolean;
+  previous?: Response | null;
 }) {
   const locked = disabled || !onSubmit || Boolean(reveal);
   const submit = (r: Response) => {
@@ -38,15 +41,15 @@ export function QuestionView({
     <div className="space-y-5">
       <Prompt question={question} big={big} />
       {question.type === 'single_choice' || question.type === 'multi_choice' ? (
-        <Choices question={question} locked={locked} reveal={reveal} big={big} onSubmit={submit} />
+        <Choices question={question} locked={locked} reveal={reveal} big={big} onSubmit={submit} previous={previous} />
       ) : question.type === 'true_false' ? (
-        <TrueFalse locked={locked} reveal={reveal} big={big} onSubmit={submit} />
+        <TrueFalse locked={locked} reveal={reveal} big={big} onSubmit={submit} previous={previous} />
       ) : question.type === 'short_answer' ? (
-        <ShortAnswer locked={locked} reveal={reveal} big={big} onSubmit={submit} />
+        <ShortAnswer locked={locked} reveal={reveal} big={big} onSubmit={submit} previous={previous} />
       ) : question.type === 'ordering' ? (
-        <Ordering items={question.content.items ?? []} locked={locked} reveal={reveal} onSubmit={submit} />
+        <Ordering items={question.content.items ?? []} locked={locked} reveal={reveal} onSubmit={submit} previous={previous} />
       ) : (
-        <Matching question={question} locked={locked} reveal={reveal} onSubmit={submit} />
+        <Matching question={question} locked={locked} reveal={reveal} onSubmit={submit} previous={previous} />
       )}
       {reveal && question.explanation ? (
         <p className="rounded-2xl border-2 border-dashed border-ink-300 bg-sun-50 px-4 py-3 font-semibold text-ink-800">
@@ -102,15 +105,19 @@ function Choices({
   reveal,
   big,
   onSubmit,
+  previous,
 }: {
   question: PublicQuestion;
   locked: boolean;
   reveal: Reveal | null;
   big: boolean;
   onSubmit: (r: Response) => void;
+  previous: Response | null;
 }) {
   const multi = question.type === 'multi_choice';
-  const [picked, setPicked] = useState<string[]>([]);
+  const [picked, setPicked] = useState<string[]>(() =>
+    previous && 'choice' in previous ? [previous.choice] : previous && 'choices' in previous ? previous.choices : [],
+  );
   const options = question.content.options ?? [];
   const right = reveal ? (Array.isArray(reveal.key.correct) ? reveal.key.correct : [reveal.key.correct]) : [];
   const mine = reveal?.response
@@ -175,13 +182,16 @@ function TrueFalse({
   reveal,
   big,
   onSubmit,
+  previous,
 }: {
   locked: boolean;
   reveal: Reveal | null;
   big: boolean;
   onSubmit: (r: Response) => void;
+  previous: Response | null;
 }) {
-  const mine = reveal?.response && 'value' in reveal.response ? reveal.response.value : null;
+  const answer = reveal ? reveal.response : previous;
+  const mine = answer && 'value' in answer ? answer.value : null;
   return (
     <div className="grid grid-cols-2 gap-4">
       {[true, false].map((value) => {
@@ -197,6 +207,8 @@ function TrueFalse({
               'press flex items-center justify-center gap-3 rounded-2xl border-[3px] border-ink-900 font-heading font-bold text-white shadow-brut',
               big ? 'min-h-32 text-4xl' : 'min-h-24 text-3xl',
               value ? 'bg-mint-500' : 'bg-blush-400',
+              !reveal && chosen && 'ring-8 ring-brand-300',
+              !reveal && mine !== null && !chosen && 'opacity-60',
               reveal && !isRight && !chosen && 'opacity-50',
             )}
           >
@@ -215,13 +227,15 @@ function ShortAnswer({
   reveal,
   big,
   onSubmit,
+  previous,
 }: {
   locked: boolean;
   reveal: Reveal | null;
   big: boolean;
   onSubmit: (r: Response) => void;
+  previous: Response | null;
 }) {
-  const [text, setText] = useState('');
+  const [text, setText] = useState(() => (previous && 'text' in previous ? previous.text : ''));
   if (reveal) {
     const mine = reveal.response && 'text' in reveal.response ? reveal.response.text : '';
     return (
@@ -271,13 +285,21 @@ function Ordering({
   locked,
   reveal,
   onSubmit,
+  previous,
 }: {
   items: TextItem[];
   locked: boolean;
   reveal: Reveal | null;
   onSubmit: (r: Response) => void;
+  previous: Response | null;
 }) {
-  const [order, setOrder] = useState<TextItem[]>(items);
+  const [order, setOrder] = useState<TextItem[]>(() => {
+    if (!previous || !('order' in previous)) return items;
+    // the earlier order, with anything it does not name kept at the end
+    const byId = new Map(items.map((t) => [t.id, t]));
+    const first = previous.order.flatMap((id) => byId.get(id) ?? []);
+    return [...first, ...items.filter((t) => !previous.order.includes(t.id))];
+  });
   const drag = useRef<{ index: number; startY: number; step: number } | null>(null);
   const [dragging, setDragging] = useState<number | null>(null);
 
@@ -385,15 +407,17 @@ function Matching({
   locked,
   reveal,
   onSubmit,
+  previous,
 }: {
   question: PublicQuestion;
   locked: boolean;
   reveal: Reveal | null;
   onSubmit: (r: Response) => void;
+  previous: Response | null;
 }) {
   const left = question.content.left ?? [];
   const right = question.content.right ?? [];
-  const [pairs, setPairs] = useState<Record<string, string>>({});
+  const [pairs, setPairs] = useState<Record<string, string>>(() => (previous && 'pairs' in previous ? { ...previous.pairs } : {}));
   const [active, setActive] = useState<string | null>(null);
 
   if (reveal) {
