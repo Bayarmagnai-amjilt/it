@@ -4,7 +4,7 @@ import { cookies } from 'next/headers';
 import { STUDENT_COOKIE } from '@/lib/auth/student';
 import { isUuid } from '@/lib/constants';
 import { isGameId } from '@/lib/games/levels';
-import type { AnswerResult, AttemptStep, Response } from '@/lib/quiz/types';
+import type { AnswerResult, AttemptState, AttemptStep, Response } from '@/lib/quiz/types';
 import { createAdminClient } from '@/lib/supabase/admin';
 
 // Every call names the student only through the session cookie; the database
@@ -39,6 +39,18 @@ export async function startAttempt(assignmentId: string): Promise<{ ok: true; at
 export async function nextQuestion(attemptId: string): Promise<AttemptStep> {
   if (!isUuid(attemptId)) return { ok: false, error: 'invalid' };
   return call<AttemptStep>('attempt_next', { p_attempt_id: attemptId });
+}
+
+/** The question asked for (or the next open one), with the list of all questions. */
+export async function quizState(attemptId: string, questionId?: string): Promise<AttemptState> {
+  if (!isUuid(attemptId) || (questionId !== undefined && !isUuid(questionId))) return { ok: false, error: 'invalid' };
+  return call<AttemptState>('attempt_state', { p_attempt_id: attemptId, p_question_id: questionId ?? null });
+}
+
+/** The student hands the quiz in. */
+export async function submitQuiz(attemptId: string): Promise<AttemptStep> {
+  if (!isUuid(attemptId)) return { ok: false, error: 'invalid' };
+  return call<AttemptStep>('attempt_submit', { p_attempt_id: attemptId });
 }
 
 export async function submitAnswer(

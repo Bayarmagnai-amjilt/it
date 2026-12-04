@@ -26,9 +26,14 @@ export default async function QuizzesPage({ searchParams }: { searchParams: Sear
         title={mn.nav.quizzes}
         subtitle={mn.quiz.pageSubtitle}
         actions={
-          <Link href="/t/quizzes/new" className={buttonClass('primary', 'md')}>
-            + {mn.quiz.newQuiz}
-          </Link>
+          <>
+            <Link href="/t/quizzes/analysis" className={buttonClass('secondary', 'md')}>
+              📊 {mn.quiz.analysisHub}
+            </Link>
+            <Link href="/t/quizzes/new" className={buttonClass('primary', 'md')}>
+              + {mn.quiz.newQuiz}
+            </Link>
+          </>
         }
       />
       <Flash params={sp} />

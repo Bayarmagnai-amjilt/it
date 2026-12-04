@@ -4,6 +4,10 @@
 export type QuestionType = 'single_choice' | 'multi_choice' | 'true_false' | 'short_answer' | 'ordering' | 'matching';
 export const QUESTION_TYPES: QuestionType[] = ['single_choice', 'multi_choice', 'true_false', 'short_answer', 'ordering', 'matching'];
 
+/** Thinking level of a question (the blueprint's columns), easiest first. */
+export type BloomLevel = 'remember' | 'understand' | 'apply' | 'analyze' | 'evaluate' | 'create';
+export const BLOOM_LEVELS: BloomLevel[] = ['remember', 'understand', 'apply', 'analyze', 'evaluate', 'create'];
+
 export interface TextItem {
   id: string;
   text: string;
@@ -48,6 +52,9 @@ export interface PublicQuestion {
   points: number;
   answer_key?: AnswerKey;
   explanation?: string | null;
+  /** teacher's copy only: blueprint row (topic) and thinking level */
+  blueprint_row?: string | null;
+  level?: BloomLevel | null;
 }
 
 export interface QuizDetail {
@@ -225,5 +232,68 @@ export interface QuizResults {
     status: 'in_progress' | 'submitted' | 'graded' | null;
     submitted_at: string | null;
     game_points: number | null;
+  }[];
+}
+
+/** One numbered question in the student's navigator. */
+export interface NavItem {
+  id: string;
+  n: number;
+  answered: boolean;
+}
+
+/** Where a student is in a self-paced quiz (attempt_state). */
+export type AttemptState =
+  | {
+      ok: true;
+      done: false;
+      title: string;
+      /** number of the question shown; null when every question is answered */
+      index: number | null;
+      total: number;
+      answered: number;
+      nav: NavItem[];
+      question: PublicQuestion | null;
+      /** the student's answer to this question so far */
+      my_response: Response | null;
+      can_change: boolean;
+      remaining_ms: number | null;
+      duration_min: number | null;
+      exam_remaining_ms: number | null;
+    }
+  | Extract<AttemptStep, { done: true }>
+  | { ok: false; error: string };
+
+/** quiz_analysis(): every class the quiz was given to, student by student. */
+export interface QuizAnalysis {
+  quiz: { id: string; title: string; grade: number | null; duration_min: number | null; total_points: number };
+  questions: {
+    id: string;
+    position: number;
+    type: QuestionType;
+    text: string | null;
+    points: number;
+    blueprint_row: string | null;
+    level: BloomLevel | null;
+  }[];
+  classes: {
+    assignment_id: string;
+    class_id: string;
+    class_name: string;
+    mode: QuizMode;
+    created_at: string;
+    closes_at: string | null;
+    students: {
+      student_id: string;
+      name: string;
+      attempts: number;
+      status: 'in_progress' | 'submitted' | 'graded' | null;
+      score: number | null;
+      max_score: number | null;
+      started_at: string | null;
+      submitted_at: string | null;
+      /** question id → right or not */
+      answers: Record<string, boolean | null>;
+    }[];
   }[];
 }

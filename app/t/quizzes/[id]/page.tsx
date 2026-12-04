@@ -44,6 +44,9 @@ export default async function QuizPage({ params, searchParams }: { params: Promi
             <Link href="/t/quizzes" className={buttonClass('ghost', 'md')}>
               ← {mn.common.back}
             </Link>
+            <Link href={`${back}/analysis`} className={buttonClass('secondary', 'md')}>
+              📊 {mn.quiz.analysis}
+            </Link>
             <Link href={`${back}/edit`} className={buttonClass('secondary', 'md')}>
               ✏️ {mn.quiz.edit}
             </Link>
@@ -62,6 +65,8 @@ export default async function QuizPage({ params, searchParams }: { params: Promi
                   <Badge tone="info">{mn.quiz.types[q.type]}</Badge>
                   <Badge>{q.time_limit ? fill(mn.quiz.seconds, { n: q.time_limit }) : mn.quiz.noLimit}</Badge>
                   <Badge>{fill(mn.live.points, { n: Number(q.points) })}</Badge>
+                  {q.blueprint_row ? <Badge tone="success">{q.blueprint_row}</Badge> : null}
+                  {q.level ? <Badge tone="warning">{`${mn.quiz.levelShort[q.level]} — ${mn.quiz.levels[q.level]}`}</Badge> : null}
                 </div>
                 <QuestionView question={q} reveal={q.answer_key ? { key: q.answer_key } : null} />
               </li>
@@ -158,6 +163,9 @@ export default async function QuizPage({ params, searchParams }: { params: Promi
                       <div className="flex flex-wrap gap-2">
                         <Link href={`/t/quizzes/results/${a.id}`} className={buttonClass('secondary', 'sm')}>
                           {mn.quiz.results}
+                        </Link>
+                        <Link href={`${back}/analysis#a-${a.id}`} className={buttonClass('secondary', 'sm')}>
+                          📊 {mn.quiz.analysis}
                         </Link>
                         {a.mode === 'live' && open && a.live_id ? (
                           <Link href={`/present/live/${a.live_id}`} className={buttonClass('accent', 'sm')}>

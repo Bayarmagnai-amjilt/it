@@ -14,6 +14,7 @@ const ITEMS: { href: string; label: string; icon: string; soon?: boolean }[] = [
   { href: '/t/attendance', label: mn.nav.attendance, icon: '✅' },
   { href: '/t/grades', label: mn.nav.grades, icon: '📒' },
   { href: '/t/quizzes', label: mn.nav.quizzes, icon: '📝' },
+  { href: '/t/quizzes/analysis', label: mn.nav.quizAnalysis, icon: '📈' },
   { href: '/t/games', label: mn.nav.games, icon: '🧩' },
   { href: '/t/practice', label: mn.nav.practice, icon: '⌨️', soon: true },
   { href: '/t/scratch', label: mn.nav.scratch, icon: '🐱', soon: true },
@@ -24,10 +25,12 @@ const ITEMS: { href: string; label: string; icon: string; soon?: boolean }[] = [
 
 export function Sidebar() {
   const pathname = usePathname();
+  // the longest matching tab wins, so "Шалгалтын анализ" is not also "Шалгалт"
+  const current = ITEMS.filter((i) => pathname === i.href || pathname.startsWith(`${i.href}/`)).sort((a, b) => b.href.length - a.href.length)[0]?.href;
   return (
     <nav aria-label={mn.nav.label} className="flex gap-1.5 overflow-x-auto px-1 py-2.5">
       {ITEMS.map((item) => {
-        const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+        const active = item.href === current;
         if (item.soon) {
           return (
             <span

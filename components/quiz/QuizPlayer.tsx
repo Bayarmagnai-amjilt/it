@@ -4,9 +4,9 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Confetti } from '@/components/Confetti';
 import { buttonClass, cn } from '@/components/ui';
-import { nextQuestion, startAttempt, submitAnswer } from '@/features/quizzes/student';
+import { quizState, startAttempt, submitAnswer, submitQuiz } from '@/features/quizzes/student';
 import { fill } from '@/lib/errors';
-import type { AnswerResult, AttemptStep, Response } from '@/lib/quiz/types';
+import type { AnswerResult, AttemptState, AttemptStep, NavItem, Response } from '@/lib/quiz/types';
 import { uuid } from '@/lib/uuid';
 import { mn } from '@/locales/mn';
 import { ExamClock } from './ExamClock';
@@ -16,27 +16,55 @@ import { Timer } from './Timer';
 const PANEL = 'rounded-3xl border-[3px] border-ink-900 bg-white p-6 shadow-brut sm:p-8';
 const errorText = (code: string) => (mn.play.errors as Record<string, string>)[code] ?? mn.play.errors.generic;
 
-type Shown = Extract<AttemptStep, { done: false }>;
+type Shown = Extract<AttemptState, { ok: true; done: false }>;
 type Done = Extract<AttemptStep, { done: true }>;
 
-/** A quiz the student takes at their own pace: one question at a time. */
+/**
+ * A quiz the student takes at their own pace: one question at a time, with a
+ * numbered list beside it to jump to any question and see what is left.
+ */
 export function QuizPlayer({ assignmentId }: { assignmentId: string }) {
   const [attemptId, setAttemptId] = useState<string | null>(null);
   const [step, setStep] = useState<Shown | Done | null>(null);
   const [feedback, setFeedback] = useState<{ result: AnswerResult; response: Response } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const answering = useRef(false);
 
-  const load = useCallback(async (id: string) => {
-    const next = await nextQuestion(id);
+  /** The question asked for, or the next one not answered yet. */
+  const load = useCallback(async (id: string, questionId?: string) => {
+    const next = await quizState(id, questionId);
     if (!next.ok) {
       setError(errorText(next.error));
       return;
     }
     setFeedback(null);
+    setConfirming(false);
     setStep(next);
   }, []);
+
+  const go = async (questionId: string) => {
+    if (!attemptId || busy) return;
+    setBusy(true);
+    await load(attemptId, questionId);
+    setBusy(false);
+  };
+
+  const finish = async () => {
+    if (!attemptId || answering.current) return;
+    answering.current = true;
+    setBusy(true);
+    const result = await submitQuiz(attemptId);
+    setBusy(false);
+    answering.current = false;
+    if (!result.ok) setError(errorText(result.error));
+    else {
+      setConfirming(false);
+      setFeedback(null);
+      setStep(result as Done);
+    }
+  };
 
   const begin = useCallback(async () => {
     setBusy(true);
@@ -55,7 +83,7 @@ export function QuizPlayer({ assignmentId }: { assignmentId: string }) {
   }, [begin]);
 
   const answer = async (response: Response) => {
-    if (!attemptId || !step || step.done || answering.current) return;
+    if (!attemptId || !step || step.done || !step.question || answering.current) return;
     answering.current = true;
     setBusy(true);
     const result = await submitAnswer(attemptId, step.question.id, response, uuid());
@@ -129,6 +157,10 @@ export function QuizPlayer({ assignmentId }: { assignmentId: string }) {
   }
 
   const q = step.question;
+  const left = step.total - step.answered;
+  const at = step.nav.findIndex((x) => x.id === q?.id);
+  const prev = at > 0 ? step.nav[at - 1] : null;
+  const next = at >= 0 && at < step.nav.length - 1 ? step.nav[at + 1] : null;
   return (
     <div className="space-y-5">
       {step.duration_min && typeof step.exam_remaining_ms === 'number' ? (
@@ -143,35 +175,134 @@ export function QuizPlayer({ assignmentId }: { assignmentId: string }) {
       ) : null}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-extrabold text-ink-900">{step.title}</h1>
-        <span className="rounded-xl border-[3px] border-ink-900 bg-white px-4 py-1 font-heading text-xl font-bold text-ink-900">
-          {fill(mn.play.question, { n: step.index, total: step.total })}
-        </span>
+        {step.index ? (
+          <span className="rounded-xl border-[3px] border-ink-900 bg-white px-4 py-1 font-heading text-xl font-bold text-ink-900">
+            {fill(mn.play.question, { n: step.index, total: step.total })}
+          </span>
+        ) : null}
       </div>
-      <div className={cn(PANEL, 'space-y-5')}>
-        {feedback ? (
-          <>
-            <p className={cn('text-3xl font-extrabold text-ink-900')}>
-              {feedback.result.correct ? `🎉 ${mn.live.right}` : `😕 ${mn.live.wrong}`}
-            </p>
-            {feedback.result.late ? <p className="font-bold text-slate-600">{mn.play.late}</p> : null}
-            <QuestionView
-              key={`${q.id}-fb`}
-              question={{ ...q, explanation: feedback.result.explanation ?? null }}
-              reveal={feedback.result.answer_key ? { key: feedback.result.answer_key, response: feedback.response } : null}
-            />
-            <button type="button" className={buttonClass('primary', 'lg')} onClick={() => attemptId && void load(attemptId)}>
-              {mn.play.next} ▶
+
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_17rem]">
+        <div className="space-y-4">
+          <div className={cn(PANEL, 'space-y-5')}>
+            {!q ? (
+              <div className="space-y-3 text-center">
+                <p className="text-3xl font-extrabold text-ink-900">{mn.play.allAnswered}</p>
+                <p className="text-lg font-semibold text-slate-600">{mn.play.allAnsweredHint}</p>
+              </div>
+            ) : feedback ? (
+              <>
+                <p className={cn('text-3xl font-extrabold text-ink-900')}>
+                  {feedback.result.correct ? `🎉 ${mn.live.right}` : `😕 ${mn.live.wrong}`}
+                </p>
+                {feedback.result.late ? <p className="font-bold text-slate-600">{mn.play.late}</p> : null}
+                <QuestionView
+                  key={`${q.id}-fb`}
+                  question={{ ...q, explanation: feedback.result.explanation ?? null }}
+                  reveal={feedback.result.answer_key ? { key: feedback.result.answer_key, response: feedback.response } : null}
+                />
+                <button type="button" className={buttonClass('primary', 'lg')} onClick={() => attemptId && void load(attemptId)}>
+                  {mn.play.next} ▶
+                </button>
+              </>
+            ) : (
+              <>
+                {q.time_limit && step.remaining_ms !== null ? (
+                  <Timer key={q.id} remainingMs={step.remaining_ms} limitSec={q.time_limit} onEnd={() => void answer({ text: '' })} />
+                ) : null}
+                {step.my_response ? (
+                  <p className="rounded-2xl border-2 border-ink-900 bg-mint-100 px-4 py-2 font-bold text-ink-900">
+                    {step.can_change ? mn.play.answeredNote : mn.play.lockedNote}
+                  </p>
+                ) : null}
+                <QuestionView
+                  key={`${q.id}-${JSON.stringify(step.my_response)}`}
+                  question={q}
+                  onSubmit={step.can_change ? answer : undefined}
+                  disabled={busy}
+                  previous={step.my_response}
+                />
+              </>
+            )}
+          </div>
+          {q && !feedback ? (
+            <div className="flex flex-wrap justify-between gap-3">
+              <button type="button" className={buttonClass('secondary', 'md')} disabled={!prev || busy} onClick={() => prev && void go(prev.id)}>
+                ◀ {mn.play.prev}
+              </button>
+              <button type="button" className={buttonClass('secondary', 'md')} disabled={!next || busy} onClick={() => next && void go(next.id)}>
+                {mn.play.next} ▶
+              </button>
+            </div>
+          ) : null}
+        </div>
+
+        <aside className="space-y-4 rounded-3xl border-[3px] border-ink-900 bg-white p-4 shadow-brut-sm lg:sticky lg:top-4">
+          <h2 className="text-lg font-extrabold text-ink-900">{mn.play.navTitle}</h2>
+          <dl className="grid grid-cols-3 gap-2 text-center">
+            <NavCount label={mn.play.navTotal} value={step.total} className="bg-white" />
+            <NavCount label={mn.play.navAnswered} value={step.answered} className="bg-mint-100" />
+            <NavCount label={mn.play.navLeft} value={left} className={left ? 'bg-sun-100' : 'bg-white'} />
+          </dl>
+          <ol className="grid grid-cols-5 gap-2">
+            {step.nav.map((item) => (
+              <li key={item.id}>
+                <NavButton item={item} current={item.id === q?.id} disabled={busy || Boolean(feedback)} onClick={() => void go(item.id)} />
+              </li>
+            ))}
+          </ol>
+          {confirming ? (
+            <div className="space-y-2 rounded-2xl border-2 border-ink-900 bg-sun-50 p-3">
+              <p className="font-bold text-ink-900">{left ? fill(mn.play.finishConfirm, { n: left }) : mn.play.finishConfirmAll}</p>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className={buttonClass('primary', 'sm')} disabled={busy} onClick={() => void finish()}>
+                  {mn.play.finishYes}
+                </button>
+                <button type="button" className={buttonClass('ghost', 'sm')} onClick={() => setConfirming(false)}>
+                  {mn.play.finishNo}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              className={buttonClass(left ? 'secondary' : 'primary', 'md', 'w-full')}
+              disabled={busy || Boolean(feedback)}
+              onClick={() => setConfirming(true)}
+            >
+              🏁 {mn.play.finish}
             </button>
-          </>
-        ) : (
-          <>
-            {q.time_limit && step.remaining_ms !== null ? (
-              <Timer key={q.id} remainingMs={step.remaining_ms} limitSec={q.time_limit} onEnd={() => void answer({ text: '' })} />
-            ) : null}
-            <QuestionView key={q.id} question={q} onSubmit={answer} disabled={busy} />
-          </>
-        )}
+          )}
+        </aside>
       </div>
     </div>
+  );
+}
+
+function NavCount({ label, value, className }: { label: string; value: number; className: string }) {
+  return (
+    <div className={cn('rounded-xl border-2 border-ink-900 px-1 py-1.5', className)}>
+      <dt className="text-xs font-bold text-slate-600">{label}</dt>
+      <dd className="font-heading text-2xl font-bold tabular-nums text-ink-900">{value}</dd>
+    </div>
+  );
+}
+
+function NavButton({ item, current, disabled, onClick }: { item: NavItem; current: boolean; disabled: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      aria-current={current ? 'step' : undefined}
+      aria-label={`${fill(mn.play.navGo, { n: item.n })} · ${item.answered ? mn.play.navAnswered : mn.play.navLeft}`}
+      className={cn(
+        'press flex h-11 w-full items-center justify-center rounded-xl border-2 border-ink-900 font-heading text-lg font-bold tabular-nums text-ink-900 disabled:cursor-default',
+        item.answered ? 'bg-mint-200' : 'bg-white hover:bg-sun-50',
+        current && 'ring-4 ring-brand-400 ring-offset-1',
+      )}
+    >
+      {item.n}
+    </button>
   );
 }
