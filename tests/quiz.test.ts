@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { emptyDraft, emptyQuestion, fromQuestion, problems, toPayload, type QuizDraft } from '../lib/quiz/draft.ts';
+import { cleanDuration, emptyDraft, emptyQuestion, fromQuestion, problems, toPayload, type QuizDraft } from '../lib/quiz/draft.ts';
 import type { PublicQuestion } from '../lib/quiz/types.ts';
 
 const anyImage = () => true;
@@ -13,7 +13,7 @@ function fullDraft(): QuizDraft {
   const matching = { ...emptyQuestion('matching'), text: 'Холбо' };
   matching.pairs = matching.pairs.map((p, i) => ({ ...p, left: ['нохой', 'муур', 'үхэр'][i], right: ['хав', 'мяу', 'мөө'][i] }));
   const short = { ...emptyQuestion('short_answer'), text: 'Нийслэл?', accepted: ['Улаанбаатар', ' улаанбаатар ', ''] };
-  return { title: '  Тест  ', description: '', grade: 2, questions: [single, ordering, matching, short] };
+  return { title: '  Тест  ', description: '', grade: 2, durationMin: 40, questions: [single, ordering, matching, short] };
 }
 
 test('a fresh draft lists what is missing', () => {
@@ -53,4 +53,14 @@ test('pictures from elsewhere are dropped', () => {
   const draft = fullDraft();
   draft.questions[0].image = 'https://evil.example/x.png';
   assert.equal(toPayload(draft, (url) => url.startsWith('https://ok/')).questions[0].prompt.image, null);
+});
+
+test('the whole-quiz time limit is whole minutes from 1 to 180, or none', () => {
+  assert.equal(toPayload(fullDraft(), anyImage).duration_min, 40);
+  assert.equal(cleanDuration(null), null);
+  assert.equal(cleanDuration(0), null);
+  assert.equal(cleanDuration(181), null);
+  assert.equal(cleanDuration('45'), 45);
+  assert.equal(cleanDuration(39.6), 40);
+  assert.equal(toPayload({ ...fullDraft(), durationMin: null }, anyImage).duration_min, null);
 });

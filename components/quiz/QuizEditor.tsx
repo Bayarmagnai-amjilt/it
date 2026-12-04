@@ -6,7 +6,7 @@ import { Alert, Button, buttonClass, cn, Field, fieldClass, Input, Select } from
 import { saveQuiz, uploadQuizImage } from '@/features/quizzes/actions';
 import { isQuizImageUrl, QUIZ_IMAGE_PIXELS } from '@/lib/constants';
 import { fill } from '@/lib/errors';
-import { changeType, emptyQuestion, MAX_OPTIONS, MAX_QUESTIONS, randomId, TIME_LIMITS, type DraftQuestion, type QuizDraft } from '@/lib/quiz/draft';
+import { changeType, cleanDuration, emptyQuestion, MAX_DURATION_MIN, MAX_OPTIONS, MAX_QUESTIONS, randomId, TIME_LIMITS, type DraftQuestion, type QuizDraft } from '@/lib/quiz/draft';
 import { QUESTION_TYPES, type QuestionType } from '@/lib/quiz/types';
 import { shrinkImage } from '@/lib/shrink-image';
 import { mn } from '@/locales/mn';
@@ -65,6 +65,20 @@ export function QuizEditor({ initial, answered = false }: { initial: QuizDraft; 
         <div className="sm:col-span-2">
           <Field label={mn.quiz.description}>
             <Input value={draft.description} maxLength={500} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
+          </Field>
+        </div>
+        <div className="sm:col-span-2">
+          <Field label={mn.quiz.duration} hint={mn.quiz.durationHint}>
+            <Input
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={MAX_DURATION_MIN}
+              className="max-w-40"
+              placeholder={mn.quiz.durationPlaceholder}
+              value={draft.durationMin ?? ''}
+              onChange={(e) => setDraft({ ...draft, durationMin: e.target.value === '' ? null : cleanDuration(e.target.value) })}
+            />
           </Field>
         </div>
       </section>

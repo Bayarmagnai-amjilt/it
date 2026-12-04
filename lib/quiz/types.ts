@@ -55,6 +55,8 @@ export interface QuizDetail {
   title: string;
   description: string | null;
   grade: number | null;
+  /** whole-quiz time limit in minutes; null = no limit */
+  duration_min: number | null;
   created_at: string;
   questions: PublicQuestion[];
   assignments: AssignmentRow[];
@@ -147,6 +149,9 @@ export type AttemptStep =
       total: number;
       question: PublicQuestion;
       remaining_ms: number | null;
+      /** whole-quiz clock: minutes allowed and what is left (null = no limit) */
+      duration_min?: number | null;
+      exam_remaining_ms?: number | null;
     }
   | {
       ok: true;
@@ -156,6 +161,8 @@ export type AttemptStep =
       max_score: number;
       correct: number;
       total: number;
+      /** the attempt was closed by the whole-quiz clock */
+      time_up?: boolean;
       review: { question: PublicQuestion; response: Response; correct: boolean; points: number }[] | null;
     }
   | { ok: false; error: string };
@@ -179,6 +186,7 @@ export interface StudentActivities {
     max_attempts: number | null;
     questions: number;
     total_points: number;
+    duration_min?: number | null;
     attempts: number;
     best: number | null;
     in_progress: boolean;
