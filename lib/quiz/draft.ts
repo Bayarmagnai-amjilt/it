@@ -37,12 +37,21 @@ export interface QuizDraft {
   title: string;
   description: string;
   grade: number | null;
+  /** whole-quiz time limit in minutes; null = no limit */
+  durationMin: number | null;
   questions: DraftQuestion[];
 }
 
 export const TIME_LIMITS: (number | null)[] = [null, 10, 20, 30, 45, 60, 90, 120];
 export const MAX_QUESTIONS = 60;
 export const MAX_OPTIONS = 6;
+export const MAX_DURATION_MIN = 180;
+
+/** A whole number of minutes from 1 to 180, or null (no limit). */
+export function cleanDuration(value: unknown): number | null {
+  const n = Math.round(Number(value));
+  return Number.isFinite(n) && n >= 1 && n <= MAX_DURATION_MIN ? n : null;
+}
 
 /** Short random id. Random on purpose: ids must not give away an order or a pair. */
 export function randomId(): string {
@@ -84,7 +93,7 @@ export function changeType(q: DraftQuestion, type: QuestionType): DraftQuestion 
 }
 
 export function emptyDraft(): QuizDraft {
-  return { title: '', description: '', grade: null, questions: [emptyQuestion()] };
+  return { title: '', description: '', grade: null, durationMin: null, questions: [emptyQuestion()] };
 }
 
 function shuffled<T>(list: T[]): T[] {
@@ -154,6 +163,7 @@ export interface QuizPayload {
   title: string;
   description: string;
   grade: number | null;
+  duration_min: number | null;
   questions: QuestionPayload[];
 }
 
@@ -163,6 +173,7 @@ export function toPayload(draft: QuizDraft, allowImage: (url: string) => boolean
     title: clean(draft.title, 120),
     description: clean(draft.description, 500),
     grade: draft.grade && draft.grade >= 1 && draft.grade <= 5 ? draft.grade : null,
+    duration_min: cleanDuration(draft.durationMin),
     questions: draft.questions.slice(0, MAX_QUESTIONS).map((q) => {
       let content: QuestionContent = {};
       let key: AnswerKey = {};

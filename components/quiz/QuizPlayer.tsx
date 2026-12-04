@@ -9,6 +9,7 @@ import { fill } from '@/lib/errors';
 import type { AnswerResult, AttemptStep, Response } from '@/lib/quiz/types';
 import { uuid } from '@/lib/uuid';
 import { mn } from '@/locales/mn';
+import { ExamClock } from './ExamClock';
 import { QuestionView } from './QuestionView';
 import { Timer } from './Timer';
 
@@ -61,7 +62,8 @@ export function QuizPlayer({ assignmentId }: { assignmentId: string }) {
     setBusy(false);
     answering.current = false;
     if (!result.ok) {
-      if (result.error === 'stale') await load(attemptId);
+      // stale: another question is current; time_up: the server closed the quiz
+      if (result.error === 'stale' || result.error === 'time_up') await load(attemptId);
       else setError(errorText(result.error ?? 'generic'));
       return;
     }
@@ -89,6 +91,7 @@ export function QuizPlayer({ assignmentId }: { assignmentId: string }) {
       <div className="space-y-6">
         {perfect ? <Confetti /> : null}
         <div className={cn(PANEL, 'space-y-3 text-center')}>
+          {step.time_up ? <p className="text-2xl font-extrabold text-ink-900">{mn.play.timeUp}</p> : null}
           <p className="text-4xl font-extrabold text-ink-900">🎉 {mn.play.done}</p>
           <p className="font-heading text-3xl font-bold text-ink-900">
             {fill(mn.play.scoreLine, { score: Number(step.score), max: Number(step.max_score) })}
@@ -128,6 +131,16 @@ export function QuizPlayer({ assignmentId }: { assignmentId: string }) {
   const q = step.question;
   return (
     <div className="space-y-5">
+      {step.duration_min && typeof step.exam_remaining_ms === 'number' ? (
+        <ExamClock
+          remainingMs={step.exam_remaining_ms}
+          durationMin={step.duration_min}
+          // the server closes the quiz at the deadline; ask it a moment later
+          onEnd={() => {
+            if (attemptId) setTimeout(() => void load(attemptId), 2500);
+          }}
+        />
+      ) : null}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-extrabold text-ink-900">{step.title}</h1>
         <span className="rounded-xl border-[3px] border-ink-900 bg-white px-4 py-1 font-heading text-xl font-bold text-ink-900">

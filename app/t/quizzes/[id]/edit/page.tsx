@@ -35,6 +35,7 @@ export default async function EditQuizPage({ params }: { params: Promise<{ id: s
           title: quiz.title,
           description: quiz.description ?? '',
           grade: quiz.grade,
+          durationMin: quiz.duration_min ?? null,
           questions: quiz.questions.map(fromQuestion),
         }}
       />

@@ -32,7 +32,13 @@ export default async function QuizPage({ params, searchParams }: { params: Promi
     <div>
       <PageHeader
         title={quiz.title}
-        subtitle={[fill(mn.quiz.questionCount, { n: quiz.questions.length }), quiz.description].filter(Boolean).join(' · ')}
+        subtitle={[
+          fill(mn.quiz.questionCount, { n: quiz.questions.length }),
+          quiz.duration_min ? fill(mn.quiz.durationLine, { n: quiz.duration_min }) : null,
+          quiz.description,
+        ]
+          .filter(Boolean)
+          .join(' · ')}
         actions={
           <>
             <Link href="/t/quizzes" className={buttonClass('ghost', 'md')}>

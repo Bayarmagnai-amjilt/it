@@ -75,6 +75,9 @@ export default async function StudentHomePage() {
                 <>
                   <span className="text-2xl font-extrabold">📝 {q.title}</span>
                   <span className="text-lg font-semibold text-slate-600">{fill(mn.quiz.questionCount, { n: q.questions })}</span>
+                  {q.duration_min ? (
+                    <span className="font-bold text-ink-900">{fill(mn.play.durationNote, { n: q.duration_min })}</span>
+                  ) : null}
                   {q.best !== null ? (
                     <span className="font-bold text-ink-900">{fill(mn.play.best, { score: Number(q.best), max: Number(q.total_points) })}</span>
                   ) : null}
