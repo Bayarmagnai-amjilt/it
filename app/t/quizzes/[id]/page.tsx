@@ -75,28 +75,6 @@ export default async function QuizPage({ params, searchParams }: { params: Promi
         </Card>
 
         <div className="space-y-6">
-          <Card title={`▶ ${mn.quiz.liveTitle}`}>
-            <p className="mb-3 text-sm text-slate-600">{mn.quiz.liveHint}</p>
-            <form action={startLive} className="flex flex-wrap items-end gap-3">
-              <input type="hidden" name="quiz_id" value={id} />
-              <Field label={mn.quiz.assignClass}>
-                <Select name="class_id" required defaultValue="">
-                  <option value="" disabled>
-                    —
-                  </option>
-                  {classes.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-              <Button type="submit" variant="accent">
-                {mn.quiz.liveButton}
-              </Button>
-            </form>
-          </Card>
-
           <Card title={`📝 ${mn.quiz.assignTitle}`}>
             <p className="mb-3 text-sm text-slate-600">{mn.quiz.assignHint}</p>
             <form action={assignQuiz} className="space-y-3">
@@ -140,6 +118,28 @@ export default async function QuizPage({ params, searchParams }: { params: Promi
               <Button type="submit" className="w-full">
                 {mn.quiz.assignButton}
               </Button>
+            </form>
+          </Card>
+
+          <Card title={`🎮 ${mn.quiz.liveTitle}`}>
+            <p className="mb-3 text-sm text-slate-600">{mn.quiz.liveHint}</p>
+            <form action={startLive} className="flex flex-wrap items-end gap-3">
+              <input type="hidden" name="quiz_id" value={id} />
+              <Field label={mn.quiz.assignClass}>
+                <Select name="class_id" required defaultValue="">
+                  <option value="" disabled>
+                    —
+                  </option>
+                  {classes.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <ConfirmButton variant="accent" message={mn.quiz.liveConfirm}>
+                {mn.quiz.liveButton}
+              </ConfirmButton>
             </form>
           </Card>
 
