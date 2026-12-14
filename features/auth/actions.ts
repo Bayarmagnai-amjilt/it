@@ -10,6 +10,9 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 import type { StudentLoginError, StudentLoginResult } from '@/lib/types';
 
+/** How long the student's browser keeps the login cookie (the database still decides). */
+const STUDENT_COOKIE_HOURS = 10;
+
 // ---------------------------------------------------------------------------
 // Teacher: e-mail and password (Supabase Auth)
 // ---------------------------------------------------------------------------
@@ -101,7 +104,10 @@ export async function studentLogin(input: {
     sameSite: 'lax',
     secure: process.env.NODE_ENV === 'production',
     path: '/',
-    expires: new Date(result.expires_at),
+    // The database ends the login (lesson over, teacher's button, logout). An
+    // exam can make the lesson longer than it was at login, so the cookie lasts
+    // the school day instead of stopping at the lesson's planned end.
+    expires: new Date(Math.max(Date.parse(result.expires_at), Date.now() + STUDENT_COOKIE_HOURS * 3_600_000)),
   });
   return { ok: true };
 }
