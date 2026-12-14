@@ -235,7 +235,8 @@ export function buildQuizAnalysisWorkbook(
         if (!s.status) return;
         const cell = row.getCell(firstQ + i);
         const v = s.answers[q.id];
-        cell.value = v === true ? '✓' : v === false ? '✗' : '·';
+        // the points the student got: the question's points when right, 0 when wrong
+        cell.value = v === true ? Number(q.points) : v === false ? 0 : '·';
         cell.alignment = { horizontal: 'center' };
         if (v === true) cell.fill = RIGHT_FILL;
         else if (v === false) cell.fill = WRONG_FILL;
