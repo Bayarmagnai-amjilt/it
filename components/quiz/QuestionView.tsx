@@ -1,8 +1,9 @@
 'use client';
 
-import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { cn } from '@/components/ui';
 import { isQuizImageUrl } from '@/lib/constants';
+import { fill } from '@/lib/errors';
 import type { AnswerKey, PublicQuestion, Response, TextItem } from '@/lib/quiz/types';
 import { mn } from '@/locales/mn';
 import { optionColor, optionLetter } from './theme';
@@ -16,6 +17,8 @@ export interface Reveal {
  * One question, ready to answer. `onSubmit` missing = read-only (the projector);
  * `reveal` = the question is over: show the right answer next to the student's.
  * `previous` = the student's earlier answer, shown picked so it can be changed.
+ * `onDraft` = told what the student has put together but not sent yet (null
+ * when it is not a whole answer), so it can be saved when they move on.
  * Give it key={question.id} so a new question starts with a clean slate.
  */
 export function QuestionView({
@@ -25,6 +28,7 @@ export function QuestionView({
   reveal = null,
   big = false,
   previous = null,
+  onDraft,
 }: {
   question: PublicQuestion;
   onSubmit?: (response: Response) => void;
@@ -32,24 +36,28 @@ export function QuestionView({
   reveal?: Reveal | null;
   big?: boolean;
   previous?: Response | null;
+  onDraft?: (response: Response | null) => void;
 }) {
   const locked = disabled || !onSubmit || Boolean(reveal);
   const submit = (r: Response) => {
     if (!locked) onSubmit?.(r);
   };
+  const draft = (r: Response | null) => {
+    if (!locked) onDraft?.(r);
+  };
   return (
     <div className="space-y-5">
       <Prompt question={question} big={big} />
       {question.type === 'single_choice' || question.type === 'multi_choice' ? (
-        <Choices question={question} locked={locked} reveal={reveal} big={big} onSubmit={submit} previous={previous} />
+        <Choices question={question} locked={locked} reveal={reveal} big={big} onSubmit={submit} onDraft={draft} previous={previous} />
       ) : question.type === 'true_false' ? (
         <TrueFalse locked={locked} reveal={reveal} big={big} onSubmit={submit} previous={previous} />
       ) : question.type === 'short_answer' ? (
-        <ShortAnswer locked={locked} reveal={reveal} big={big} onSubmit={submit} previous={previous} />
+        <ShortAnswer locked={locked} reveal={reveal} big={big} onSubmit={submit} onDraft={draft} previous={previous} />
       ) : question.type === 'ordering' ? (
-        <Ordering items={question.content.items ?? []} locked={locked} reveal={reveal} onSubmit={submit} previous={previous} />
+        <Ordering items={question.content.items ?? []} locked={locked} reveal={reveal} onSubmit={submit} onDraft={draft} previous={previous} />
       ) : (
-        <Matching question={question} locked={locked} reveal={reveal} onSubmit={submit} previous={previous} />
+        <Matching question={question} locked={locked} reveal={reveal} onSubmit={submit} onDraft={draft} previous={previous} />
       )}
       {reveal && question.explanation ? (
         <p className="rounded-2xl border-2 border-dashed border-ink-300 bg-sun-50 px-4 py-3 font-semibold text-ink-800">
@@ -105,6 +113,7 @@ function Choices({
   reveal,
   big,
   onSubmit,
+  onDraft,
   previous,
 }: {
   question: PublicQuestion;
@@ -112,6 +121,7 @@ function Choices({
   reveal: Reveal | null;
   big: boolean;
   onSubmit: (r: Response) => void;
+  onDraft: (r: Response | null) => void;
   previous: Response | null;
 }) {
   const multi = question.type === 'multi_choice';
@@ -142,8 +152,11 @@ function Choices({
               disabled={locked}
               aria-pressed={chosen}
               onClick={() => {
-                if (multi) setPicked((p) => (p.includes(o.id) ? p.filter((x) => x !== o.id) : [...p, o.id]));
-                else onSubmit({ choice: o.id });
+                if (multi) {
+                  const next = picked.includes(o.id) ? picked.filter((x) => x !== o.id) : [...picked, o.id];
+                  setPicked(next);
+                  onDraft(next.length ? { choices: next } : null);
+                } else onSubmit({ choice: o.id });
               }}
               className={cn(
                 'press flex items-center gap-3 rounded-2xl border-[3px] border-ink-900 bg-white p-3 text-left font-bold text-ink-900 shadow-brut-sm',
@@ -227,12 +240,14 @@ function ShortAnswer({
   reveal,
   big,
   onSubmit,
+  onDraft,
   previous,
 }: {
   locked: boolean;
   reveal: Reveal | null;
   big: boolean;
   onSubmit: (r: Response) => void;
+  onDraft: (r: Response | null) => void;
   previous: Response | null;
 }) {
   const [text, setText] = useState(() => (previous && 'text' in previous ? previous.text : ''));
@@ -263,7 +278,10 @@ function ShortAnswer({
     >
       <input
         value={text}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => {
+          setText(e.target.value);
+          onDraft(e.target.value.trim() ? { text: e.target.value.trim() } : null);
+        }}
         disabled={locked}
         maxLength={200}
         placeholder={mn.play.typeAnswer}
@@ -285,12 +303,14 @@ function Ordering({
   locked,
   reveal,
   onSubmit,
+  onDraft,
   previous,
 }: {
   items: TextItem[];
   locked: boolean;
   reveal: Reveal | null;
   onSubmit: (r: Response) => void;
+  onDraft: (r: Response | null) => void;
   previous: Response | null;
 }) {
   const [order, setOrder] = useState<TextItem[]>(() => {
@@ -302,25 +322,52 @@ function Ordering({
   });
   const drag = useRef<{ index: number; startY: number; step: number } | null>(null);
   const [dragging, setDragging] = useState<number | null>(null);
+  // once the student has moved something, the arrangement is their answer
+  const moved = useRef(false);
+  useEffect(() => {
+    if (moved.current) onDraft({ order: order.map((t) => t.id) });
+  }, [order, onDraft]);
 
   if (reveal) {
     const text = new Map(items.map((t) => [t.id, t.text]));
+    const key = reveal.key.order ?? [];
     const mine = reveal.response && 'order' in reveal.response ? reveal.response.order : [];
+    const row = (id: string, i: number, mark: boolean | null) => (
+      <li
+        key={id}
+        className={cn(
+          'flex items-center gap-3 rounded-2xl border-[3px] border-ink-900 p-3 text-xl font-bold text-ink-900',
+          mark === false ? 'bg-blush-100' : 'bg-mint-100',
+        )}
+      >
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-ink-900 bg-white font-heading">{i + 1}</span>
+        <span className="min-w-0 break-words">{text.get(id)}</span>
+        {mark === null ? null : <Mark ok={mark} />}
+      </li>
+    );
+    // no answer (or the teacher's preview): the right order only
+    if (!mine.length) return <ol className="space-y-2">{key.map((id, i) => row(id, i, null))}</ol>;
+    const allRight = key.length === mine.length && key.every((id, i) => mine[i] === id);
+    // the student's own order with each place marked, then the right order when it differs
     return (
-      <ol className="space-y-2">
-        {(reveal.key.order ?? []).map((id, i) => (
-          <li key={id} className="flex items-center gap-3 rounded-2xl border-[3px] border-ink-900 bg-mint-100 p-3 text-xl font-bold text-ink-900">
-            <span className="flex h-9 w-9 items-center justify-center rounded-full border-2 border-ink-900 bg-white font-heading">{i + 1}</span>
-            {text.get(id)}
-            {mine.length ? <Mark ok={mine[i] === id} /> : null}
-          </li>
-        ))}
-      </ol>
+      <div className="space-y-4">
+        <div className="space-y-2">
+          <p className="font-bold text-slate-600">{mn.play.yourOrder}</p>
+          <ol className="space-y-2">{mine.map((id, i) => row(id, i, key[i] === id))}</ol>
+        </div>
+        {allRight ? null : (
+          <div className="space-y-2">
+            <p className="font-bold text-slate-600">{mn.play.rightOrder}</p>
+            <ol className="space-y-2">{key.map((id, i) => row(id, i, null))}</ol>
+          </div>
+        )}
+      </div>
     );
   }
 
   const move = (from: number, to: number) => {
     if (to < 0 || to >= order.length || from === to) return;
+    moved.current = true;
     setOrder((list) => {
       const next = [...list];
       const [x] = next.splice(from, 1);
@@ -407,32 +454,49 @@ function Matching({
   locked,
   reveal,
   onSubmit,
+  onDraft,
   previous,
 }: {
   question: PublicQuestion;
   locked: boolean;
   reveal: Reveal | null;
   onSubmit: (r: Response) => void;
+  onDraft: (r: Response | null) => void;
   previous: Response | null;
 }) {
   const left = question.content.left ?? [];
   const right = question.content.right ?? [];
   const [pairs, setPairs] = useState<Record<string, string>>(() => (previous && 'pairs' in previous ? { ...previous.pairs } : {}));
   const [active, setActive] = useState<string | null>(null);
+  // once the student has paired something, a full set of pairs is their answer
+  const touched = useRef(false);
+  useEffect(() => {
+    if (touched.current) onDraft(Object.keys(pairs).length === left.length ? { pairs } : null);
+  }, [pairs, left.length, onDraft]);
 
   if (reveal) {
     const text = new Map(right.map((t) => [t.id, t.text]));
     const mine = reveal.response && 'pairs' in reveal.response ? reveal.response.pairs : {};
+    const answered = Object.keys(mine).length > 0;
     return (
       <ul className="space-y-2">
         {left.map((l) => {
           const id = reveal.key.pairs?.[l.id] ?? '';
+          const ok = mine[l.id] === id;
+          // the student's own pair, marked; the right one beside it when it differs
           return (
-            <li key={l.id} className="flex flex-wrap items-center gap-3 rounded-2xl border-[3px] border-ink-900 bg-mint-100 p-3 text-xl font-bold text-ink-900">
+            <li
+              key={l.id}
+              className={cn(
+                'flex flex-wrap items-center gap-3 rounded-2xl border-[3px] border-ink-900 p-3 text-xl font-bold text-ink-900',
+                answered && !ok ? 'bg-blush-100' : 'bg-mint-100',
+              )}
+            >
               <span>{l.text}</span>
               <span aria-hidden="true">→</span>
-              <span>{text.get(id)}</span>
-              {Object.keys(mine).length ? <Mark ok={mine[l.id] === id} /> : null}
+              <span>{answered ? (text.get(mine[l.id]) ?? '—') : text.get(id)}</span>
+              {answered && !ok ? <span className="text-base text-slate-600">{fill(mn.play.rightIs, { text: text.get(id) ?? '' })}</span> : null}
+              {answered ? <Mark ok={ok} /> : null}
             </li>
           );
         })}
@@ -444,6 +508,7 @@ function Matching({
   const pairedLeft = (rightId: string) => Object.keys(pairs).find((k) => pairs[k] === rightId);
   const pickRight = (rightId: string) => {
     if (locked || !active) return;
+    touched.current = true;
     setPairs((p) => {
       const next = { ...p };
       for (const k of Object.keys(next)) if (next[k] === rightId) delete next[k];
