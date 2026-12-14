@@ -86,12 +86,25 @@ export interface ClassSummary {
   taken: number;
   inProgress: number;
   average: number | null;
+  /** mean points of the students who handed in (one decimal) */
+  averageScore: number | null;
   highest: number | null;
   lowest: number | null;
   bands: { letter: Letter; range: string; count: number }[];
   levels: GroupShare[];
   rows: GroupShare[];
-  questions: { question: Question; right: number; answered: number; pct: number | null; weak: boolean }[];
+  questions: {
+    question: Question;
+    right: number;
+    wrong: number;
+    /** handed in without answering it */
+    blank: number;
+    answered: number;
+    /** mean points the class got on it (two decimals) */
+    avgPoints: number | null;
+    pct: number | null;
+    weak: boolean;
+  }[];
   students: StudentRow[];
 }
 
@@ -123,6 +136,7 @@ export function summarizeClass(questions: Question[], students: Student[], total
     taken: done.length,
     inProgress: students.filter((s) => s.status === 'in_progress').length,
     average: pcts.length ? Math.round(pcts.reduce((a, b) => a + b, 0) / pcts.length) : null,
+    averageScore: scores.length ? Math.round((scores.reduce((a, b) => a + b, 0) / scores.length) * 10) / 10 : null,
     highest: scores.length ? Math.max(...scores) : null,
     lowest: scores.length ? Math.min(...scores) : null,
     bands: GRADE_BANDS.map((b) => ({ letter: b.letter, range: b.range, count: studentRows.filter((r) => r.letter === b.letter).length })),
@@ -130,10 +144,12 @@ export function summarizeClass(questions: Question[], students: Student[], total
     rows: shares(groupBy(questions, (q) => q.blueprint_row), done).sort((a, b) => compareRows(a.key, b.key)),
     questions: questions.map((q) => {
       const right = done.filter((s) => s.answers[q.id] === true).length;
+      const wrong = done.filter((s) => s.answers[q.id] === false).length;
       const answered = done.filter((s) => q.id in s.answers).length;
       // a question left blank counts as not right
       const pct = percent(right, done.length);
-      return { question: q, right, answered, pct, weak: pct !== null && pct < WEAK_SHARE };
+      const avgPoints = done.length ? Math.round(((right * Number(q.points)) / done.length) * 100) / 100 : null;
+      return { question: q, right, wrong, blank: done.length - right - wrong, answered, avgPoints, pct, weak: pct !== null && pct < WEAK_SHARE };
     }),
     students: studentRows,
   };
