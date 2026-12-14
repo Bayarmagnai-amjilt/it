@@ -379,11 +379,11 @@ export default async function QuizAnalysisPage({ params, searchParams }: { param
                                       <td
                                         key={x.question.id}
                                         className={cn(
-                                          'border-b border-ink-100 px-1.5 py-1.5 text-center font-black',
+                                          'border-b border-ink-100 px-1.5 py-1.5 text-center font-black tabular-nums',
                                           a === true ? 'bg-mint-100 text-ink-900' : a === false ? 'bg-blush-100 text-red-800' : 'text-slate-400',
                                         )}
                                       >
-                                        {a === true ? '✓' : a === false ? '✗' : '·'}
+                                        {a === true ? Number(x.question.points) : a === false ? 0 : '·'}
                                       </td>
                                     );
                                   })}
