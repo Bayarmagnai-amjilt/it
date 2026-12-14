@@ -31,9 +31,12 @@ export function QuizPlayer({ assignmentId }: { assignmentId: string }) {
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const answering = useRef(false);
+  // what the student has put together on this question but not sent yet
+  const draft = useRef<{ questionId: string; response: Response } | null>(null);
 
   /** The question asked for, or the next one not answered yet. */
   const load = useCallback(async (id: string, questionId?: string) => {
+    draft.current = null;
     const next = await quizState(id, questionId);
     if (!next.ok) {
       setError(errorText(next.error));
@@ -44,9 +47,18 @@ export function QuizPlayer({ assignmentId }: { assignmentId: string }) {
     setStep(next);
   }, []);
 
+  /** Leaving a question without pressing "send" still keeps what the student did there. */
+  const saveDraft = async () => {
+    const d = draft.current;
+    draft.current = null;
+    if (!d || !attemptId) return;
+    await submitAnswer(attemptId, d.questionId, d.response, uuid());
+  };
+
   const go = async (questionId: string) => {
     if (!attemptId || busy) return;
     setBusy(true);
+    await saveDraft();
     await load(attemptId, questionId);
     setBusy(false);
   };
@@ -55,6 +67,7 @@ export function QuizPlayer({ assignmentId }: { assignmentId: string }) {
     if (!attemptId || answering.current) return;
     answering.current = true;
     setBusy(true);
+    await saveDraft();
     const result = await submitQuiz(attemptId);
     setBusy(false);
     answering.current = false;
@@ -85,6 +98,7 @@ export function QuizPlayer({ assignmentId }: { assignmentId: string }) {
   const answer = async (response: Response) => {
     if (!attemptId || !step || step.done || !step.question || answering.current) return;
     answering.current = true;
+    draft.current = null;
     setBusy(true);
     const result = await submitAnswer(attemptId, step.question.id, response, uuid());
     setBusy(false);
@@ -100,6 +114,14 @@ export function QuizPlayer({ assignmentId }: { assignmentId: string }) {
     if (result.answer_key) setFeedback({ result, response });
     else await load(attemptId);
   };
+
+  const onDraft = useCallback(
+    (r: Response | null) => {
+      const id = step && !step.done && step.can_change ? step.question?.id : undefined;
+      draft.current = r && id ? { questionId: id, response: r } : null;
+    },
+    [step],
+  );
 
   if (error) {
     return (
@@ -219,6 +241,7 @@ export function QuizPlayer({ assignmentId }: { assignmentId: string }) {
                   key={`${q.id}-${JSON.stringify(step.my_response)}`}
                   question={q}
                   onSubmit={step.can_change ? answer : undefined}
+                  onDraft={onDraft}
                   disabled={busy}
                   previous={step.my_response}
                 />

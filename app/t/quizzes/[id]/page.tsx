@@ -27,6 +27,10 @@ export default async function QuizPage({ params, searchParams }: { params: Promi
   if (!quiz) notFound();
   const back = `/t/quizzes/${id}`;
   const now = Date.now();
+  // a quiz made for a grade goes only to classes of that grade, one open exam per class
+  const fitting = quiz.grade ? classes.filter((c) => c.grade === quiz.grade) : classes;
+  const openExam = new Map((quiz.class_exams ?? []).map((e) => [e.class_id, e]));
+  const free = fitting.filter((c) => !openExam.has(c.id));
 
   return (
     <div>
@@ -75,7 +79,66 @@ export default async function QuizPage({ params, searchParams }: { params: Promi
         </Card>
 
         <div className="space-y-6">
-          <Card title={`▶ ${mn.quiz.liveTitle}`}>
+          <Card title={`📝 ${mn.quiz.assignTitle}`}>
+            <p className="mb-3 text-sm text-slate-600">{mn.quiz.assignHint}</p>
+            {free.length === 0 ? (
+              <p className="rounded-xl border-2 border-dashed border-ink-200 p-3 text-sm font-semibold text-slate-600">{mn.quiz.allClassesOpen}</p>
+            ) : (
+              <form action={assignQuiz} className="space-y-3">
+                <input type="hidden" name="quiz_id" value={id} />
+                <Field label={mn.quiz.assignClass}>
+                  <Select name="class_id" required defaultValue={quiz.grade ? 'grade' : ''}>
+                    {quiz.grade ? (
+                      <option value="grade">
+                        {fill(mn.quiz.allGradeClasses, { grade: quiz.grade, classes: free.map((c) => c.name).join(', ') })}
+                      </option>
+                    ) : (
+                      <option value="" disabled>
+                        —
+                      </option>
+                    )}
+                    {fitting.map((c) => {
+                      const exam = openExam.get(c.id);
+                      return (
+                        <option key={c.id} value={c.id} disabled={!!exam}>
+                          {exam ? `${c.name} — ${exam.quiz_id === id ? mn.quiz.classBusySame : mn.quiz.classBusyOther}` : c.name}
+                        </option>
+                      );
+                    })}
+                  </Select>
+                </Field>
+                <Field label={mn.quiz.closesAt}>
+                  <Input type="datetime-local" name="closes_at" />
+                </Field>
+                <div className="grid grid-cols-2 gap-3">
+                  <Field label={mn.quiz.maxAttempts}>
+                    <Select name="max_attempts" defaultValue="1">
+                      <option value="">{mn.quiz.unlimited}</option>
+                      {[1, 2, 3, 5].map((n) => (
+                        <option key={n} value={n}>
+                          {n}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                  <Field label={mn.quiz.showCorrect}>
+                    <Select name="show_correct" defaultValue="after_submit">
+                      {(['after_each', 'after_submit', 'never'] as const).map((k) => (
+                        <option key={k} value={k}>
+                          {mn.quiz.showCorrectOptions[k]}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                </div>
+                <Button type="submit" className="w-full">
+                  {mn.quiz.assignButton}
+                </Button>
+              </form>
+            )}
+          </Card>
+
+          <Card title={`🎮 ${mn.quiz.liveTitle}`}>
             <p className="mb-3 text-sm text-slate-600">{mn.quiz.liveHint}</p>
             <form action={startLive} className="flex flex-wrap items-end gap-3">
               <input type="hidden" name="quiz_id" value={id} />
@@ -84,62 +147,16 @@ export default async function QuizPage({ params, searchParams }: { params: Promi
                   <option value="" disabled>
                     —
                   </option>
-                  {classes.map((c) => (
+                  {fitting.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name}
                     </option>
                   ))}
                 </Select>
               </Field>
-              <Button type="submit" variant="accent">
+              <ConfirmButton variant="accent" message={mn.quiz.liveConfirm}>
                 {mn.quiz.liveButton}
-              </Button>
-            </form>
-          </Card>
-
-          <Card title={`📝 ${mn.quiz.assignTitle}`}>
-            <p className="mb-3 text-sm text-slate-600">{mn.quiz.assignHint}</p>
-            <form action={assignQuiz} className="space-y-3">
-              <input type="hidden" name="quiz_id" value={id} />
-              <Field label={mn.quiz.assignClass}>
-                <Select name="class_id" required defaultValue="">
-                  <option value="" disabled>
-                    —
-                  </option>
-                  {classes.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-              <Field label={mn.quiz.closesAt}>
-                <Input type="datetime-local" name="closes_at" />
-              </Field>
-              <div className="grid grid-cols-2 gap-3">
-                <Field label={mn.quiz.maxAttempts}>
-                  <Select name="max_attempts" defaultValue="1">
-                    <option value="">{mn.quiz.unlimited}</option>
-                    {[1, 2, 3, 5].map((n) => (
-                      <option key={n} value={n}>
-                        {n}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-                <Field label={mn.quiz.showCorrect}>
-                  <Select name="show_correct" defaultValue="after_submit">
-                    {(['after_each', 'after_submit', 'never'] as const).map((k) => (
-                      <option key={k} value={k}>
-                        {mn.quiz.showCorrectOptions[k]}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-              </div>
-              <Button type="submit" className="w-full">
-                {mn.quiz.assignButton}
-              </Button>
+              </ConfirmButton>
             </form>
           </Card>
 
