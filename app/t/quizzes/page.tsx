@@ -1,12 +1,13 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { ConfirmButton } from '@/components/ConfirmButton';
 import { Flash } from '@/components/teacher/Flash';
-import { Badge, buttonClass, Card, EmptyState, PageHeader } from '@/components/ui';
+import { Badge, Button, buttonClass, Card, EmptyState, PageHeader } from '@/components/ui';
+import { assignMissingExams, assignQuiz } from '@/features/quizzes/actions';
 import { requireTeacher } from '@/lib/auth/teacher';
 import { fill } from '@/lib/errors';
-import { formatStamp } from '@/lib/mn/dates';
 import type { SearchParams } from '@/lib/params';
-import type { AssignmentRow, QuizListItem } from '@/lib/quiz/types';
+import type { ClassExamRow, QuizListItem } from '@/lib/quiz/types';
 import { mn } from '@/locales/mn';
 
 export const metadata: Metadata = { title: mn.nav.quizzes };
@@ -15,10 +16,10 @@ export default async function QuizzesPage({ searchParams }: { searchParams: Sear
   const { supabase } = await requireTeacher();
   const sp = await searchParams;
   const { data } = await supabase.rpc('my_quizzes');
-  const { quizzes, assignments } = (data ?? { quizzes: [], assignments: [] }) as {
-    quizzes: QuizListItem[];
-    assignments: AssignmentRow[];
-  };
+  const { quizzes = [], classes = [] } = (data ?? {}) as { quizzes?: QuizListItem[]; classes?: ClassExamRow[] };
+  // classes with no open exam that have a quiz of their grade to get
+  const missing = classes.filter((c) => !c.exam && c.suggested);
+  const missingList = missing.map((c) => `${c.name}: ${c.suggested?.title}`).join('\n');
 
   return (
     <div>
@@ -37,7 +38,7 @@ export default async function QuizzesPage({ searchParams }: { searchParams: Sear
         }
       />
       <Flash params={sp} />
-      <div className="grid gap-6 xl:grid-cols-[1fr_26rem]">
+      <div className="grid gap-6 xl:grid-cols-[1fr_28rem]">
         <Card title={mn.quiz.myQuizzes}>
           {quizzes.length === 0 ? (
             <EmptyState
@@ -61,6 +62,9 @@ export default async function QuizzesPage({ searchParams }: { searchParams: Sear
                     <span className="mt-auto flex flex-wrap gap-2 text-sm font-semibold text-slate-600">
                       <Badge tone="info">{fill(mn.quiz.questionCount, { n: q.questions })}</Badge>
                       {q.grade ? <Badge>{fill(mn.quiz.gradeOption, { grade: q.grade })}</Badge> : null}
+                      {q.open_in?.length ? (
+                        <Badge tone="success">{fill(mn.quiz.openIn, { classes: q.open_in.join(', ') })}</Badge>
+                      ) : null}
                     </span>
                   </Link>
                 </li>
@@ -69,35 +73,63 @@ export default async function QuizzesPage({ searchParams }: { searchParams: Sear
           )}
         </Card>
 
-        <Card title={mn.quiz.recent}>
-          {assignments.length === 0 ? (
-            <p className="text-sm text-slate-600">{mn.quiz.noRecent}</p>
-          ) : (
-            <ul className="divide-y-2 divide-dashed divide-ink-100">
-              {assignments.map((a) => {
-                const running = a.live_id && a.live_state !== 'finished';
-                return (
-                  <li key={a.id} className="flex flex-wrap items-center gap-2 py-2.5">
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-bold text-ink-900">{a.quiz_title}</span>
+        <Card title={mn.quiz.classExams}>
+          <p className="mb-3 text-sm text-slate-600">{mn.quiz.classExamsHint}</p>
+          {missing.length > 0 ? (
+            <form action={assignMissingExams} className="mb-3">
+              <ConfirmButton className="w-full" message={fill(mn.quiz.openMissingConfirm, { list: missingList })}>
+                {fill(mn.quiz.openMissing, { n: missing.length })}
+              </ConfirmButton>
+            </form>
+          ) : null}
+          <ul className="divide-y-2 divide-dashed divide-ink-100">
+            {classes.map((c) => (
+              <li key={c.id} className="flex flex-wrap items-center gap-2 py-2.5">
+                <span className="w-12 shrink-0 font-heading text-xl font-bold text-ink-900">{c.name}</span>
+                <span className="min-w-0 flex-1">
+                  {c.exam ? (
+                    <>
+                      <span className="block truncate font-bold text-ink-900">{c.exam.quiz_title}</span>
                       <span className="block text-xs font-semibold text-slate-500">
-                        {a.class_name} · {formatStamp(a.created_at)} · {fill(mn.quiz.playerCount, { n: a.players })}
+                        {fill(mn.quiz.submittedOf, { n: c.exam.submitted, total: c.students })}
                       </span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="block font-bold text-slate-500">{mn.quiz.noExam}</span>
+                      <span className="block truncate text-xs font-semibold text-slate-500">{c.suggested?.title ?? mn.quiz.noSuggested}</span>
+                    </>
+                  )}
+                  {c.live ? (
+                    <span className="mt-1 block">
+                      <Badge tone="warning">{mn.quiz.liveRunning}</Badge>
                     </span>
-                    <Badge tone={a.mode === 'live' ? 'warning' : 'info'}>{mn.quiz.modes[a.mode]}</Badge>
-                    {running ? (
-                      <Link href={`/present/live/${a.live_id}`} className={buttonClass('accent', 'sm')}>
-                        {mn.quiz.hostScreen}
-                      </Link>
-                    ) : null}
-                    <Link href={`/t/quizzes/results/${a.id}`} className={buttonClass('secondary', 'sm')}>
-                      {mn.quiz.results}
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
+                  ) : null}
+                </span>
+                {c.live ? (
+                  <Link href={`/present/live/${c.live.id}`} className={buttonClass('accent', 'sm')}>
+                    {mn.quiz.hostScreen}
+                  </Link>
+                ) : null}
+                {c.exam ? (
+                  <Link href={`/t/quizzes/results/${c.exam.id}`} className={buttonClass('secondary', 'sm')}>
+                    {mn.quiz.results}
+                  </Link>
+                ) : c.suggested ? (
+                  <form action={assignQuiz}>
+                    <input type="hidden" name="quiz_id" value={c.suggested.id} />
+                    <input type="hidden" name="class_id" value={c.id} />
+                    <input type="hidden" name="max_attempts" value="1" />
+                    <input type="hidden" name="show_correct" value="after_submit" />
+                    <input type="hidden" name="return_to" value="/t/quizzes" />
+                    <Button type="submit" size="sm">
+                      {mn.quiz.openOne}
+                    </Button>
+                  </form>
+                ) : null}
+              </li>
+            ))}
+          </ul>
         </Card>
       </div>
     </div>

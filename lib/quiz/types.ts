@@ -67,6 +67,8 @@ export interface QuizDetail {
   created_at: string;
   questions: PublicQuestion[];
   assignments: AssignmentRow[];
+  /** the open exam of every class the teacher has (any quiz) */
+  class_exams?: { class_id: string; quiz_id: string; quiz_title: string }[];
 }
 
 export type QuizMode = 'self_paced' | 'live' | 'practice';
@@ -95,6 +97,19 @@ export interface QuizListItem {
   grade: number | null;
   created_at: string;
   questions: number;
+  /** names of the classes it is open in as an exam */
+  open_in?: string[];
+}
+
+/** A class on the quiz list: its one open exam, a running live game, and the quiz it would get. */
+export interface ClassExamRow {
+  id: string;
+  name: string;
+  grade: number;
+  students: number;
+  exam: { id: string; quiz_id: string; quiz_title: string; submitted: number } | null;
+  live: { id: string; quiz_title: string } | null;
+  suggested: { id: string; title: string } | null;
 }
 
 export interface Distribution {
