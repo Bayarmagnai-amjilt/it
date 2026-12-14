@@ -4,6 +4,7 @@ import { ClassLogo } from '@/components/ClassLogo';
 import { Mascot } from '@/components/Mascot';
 import { requireStudent } from '@/lib/auth/student';
 import { fill } from '@/lib/errors';
+import type { StudentLessonCard } from '@/lib/lessons';
 import { formatStamp } from '@/lib/mn/dates';
 import type { StudentActivities } from '@/lib/quiz/types';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -16,8 +17,13 @@ const TILE = 'press flex flex-col gap-2 rounded-3xl border-[3px] border-ink-900 
 
 export default async function StudentHomePage() {
   const student = await requireStudent();
-  const { data } = await createAdminClient().rpc('student_activities', { p_session_id: student.session_id });
+  const admin = createAdminClient();
+  const [{ data }, { data: lessonData }] = await Promise.all([
+    admin.rpc('student_activities', { p_session_id: student.session_id }),
+    admin.rpc('student_interactive_lessons', { p_session_id: student.session_id }),
+  ]);
   const activities = (data ?? { live: null, quizzes: [] }) as StudentActivities;
+  const lessons = (lessonData ?? []) as StudentLessonCard[];
 
   return (
     <div className="space-y-8">
@@ -102,6 +108,26 @@ export default async function StudentHomePage() {
           </ul>
         )}
       </section>
+
+      {lessons.length ? (
+        <section className="space-y-4">
+          <h2 className="text-2xl font-extrabold text-ink-900 sm:text-3xl">
+            <span aria-hidden="true">📚 </span>
+            {mn.interactive.studentTitle}
+          </h2>
+          <ul className="grid gap-4 sm:grid-cols-2">
+            {lessons.map((l) => (
+              <li key={l.id}>
+                <Link href={`/s/lessons/${l.id}`} className={TILE}>
+                  <span className="text-2xl font-extrabold">📚 {l.title}</span>
+                  {l.description ? <span className="line-clamp-2 text-lg font-semibold text-slate-600">{l.description}</span> : null}
+                  <span className="mt-2 font-heading text-xl font-bold text-brand-600">{mn.interactive.studentOpen}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       <Link href="/games" className="press flex flex-wrap items-center justify-between gap-4 rounded-3xl border-[3px] border-ink-900 bg-mint-100 p-6 shadow-brut hover:bg-mint-200">
         <span>
