@@ -155,7 +155,11 @@ export default async function QuizAnalysisPage({ params, searchParams }: { param
                           value={`${sum.taken} / ${sum.enrolled}`}
                           note={sum.inProgress ? `${mn.quiz.inProgress}: ${sum.inProgress}` : undefined}
                         />
-                        <Stat label={mn.quiz.averageScore} value={sum.average === null ? '—' : `${sum.average}%`} />
+                        <Stat
+                          label={mn.quiz.averageScore}
+                          value={sum.average === null ? '—' : `${sum.average}%`}
+                          note={sum.averageScore === null ? undefined : fill(mn.quiz.avgScoreNote, { score: sum.averageScore, max: total })}
+                        />
                         <Stat label={mn.quiz.highest} value={sum.highest === null ? '—' : `${sum.highest} / ${total}`} />
                         <Stat label={mn.quiz.lowest} value={sum.lowest === null ? '—' : `${sum.lowest} / ${total}`} />
                       </div>
@@ -198,6 +202,63 @@ export default async function QuizAnalysisPage({ params, searchParams }: { param
                             ))}
                           </ul>
                         )}
+                      </Card>
+
+                      <Card title={mn.quiz.perTask}>
+                        <p className="mb-3 text-sm font-semibold text-slate-600">{mn.quiz.perTaskHint}</p>
+                        <div className="overflow-x-auto">
+                          <table className={tableClass}>
+                            <thead>
+                              <tr>
+                                <th className={thClass}>№</th>
+                                <th className={thClass}>{mn.quiz.task}</th>
+                                <th className={thClass}>{mn.quiz.blueprintRow}</th>
+                                <th className={thClass}>{mn.quiz.level}</th>
+                                <th className={thRightClass}>{mn.quiz.pointsMax}</th>
+                                <th className={thRightClass}>{mn.quiz.avgPoints}</th>
+                                <th className={thRightClass}>{mn.quiz.rightCount}</th>
+                                <th className={thRightClass}>{mn.quiz.wrongCount}</th>
+                                <th className={thRightClass}>{mn.quiz.blankCount}</th>
+                                <th className={thRightClass}>{mn.quiz.correctRate}</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {sum.questions.map((x) => (
+                                <tr key={x.question.id} className={x.weak ? 'bg-blush-100/50' : undefined}>
+                                  <td className={`${tdClass} w-10 tabular-nums text-slate-500`}>{x.question.position}</td>
+                                  <td className={`${tdClass} min-w-64 text-ink-900`}>
+                                    <span className="font-semibold">{x.question.text || mn.quiz.types[x.question.type]}</span>
+                                    <span className="block text-xs font-semibold text-slate-500">{mn.quiz.types[x.question.type]}</span>
+                                  </td>
+                                  <td className={`${tdClass} whitespace-nowrap`}>{x.question.blueprint_row ?? ''}</td>
+                                  <td className={`${tdClass} whitespace-nowrap`}>{x.question.level ? mn.quiz.levelShort[x.question.level] : ''}</td>
+                                  <td className={`${tdClass} text-right tabular-nums`}>{Number(x.question.points)}</td>
+                                  <td className={`${tdClass} text-right font-bold tabular-nums`}>{x.avgPoints ?? ''}</td>
+                                  <td className={`${tdClass} text-right tabular-nums`}>{x.right}</td>
+                                  <td className={`${tdClass} text-right tabular-nums`}>{x.wrong}</td>
+                                  <td className={`${tdClass} text-right tabular-nums`}>{x.blank}</td>
+                                  <td className={cn(tdClass, 'text-right font-bold tabular-nums', x.weak ? 'text-red-700' : 'text-ink-900')}>
+                                    {x.pct === null ? '' : `${x.pct}%`}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                            <tfoot>
+                              <tr className="bg-ink-50 font-bold">
+                                <td className={tdClass} />
+                                <td className={`${tdClass} text-ink-900`}>{mn.quiz.classAverage}</td>
+                                <td className={tdClass} />
+                                <td className={tdClass} />
+                                <td className={`${tdClass} text-right tabular-nums`}>{total}</td>
+                                <td className={`${tdClass} text-right tabular-nums`}>{sum.averageScore ?? ''}</td>
+                                <td className={tdClass} />
+                                <td className={tdClass} />
+                                <td className={tdClass} />
+                                <td className={`${tdClass} text-right tabular-nums`}>{sum.average === null ? '' : `${sum.average}%`}</td>
+                              </tr>
+                            </tfoot>
+                          </table>
+                        </div>
                       </Card>
 
                       <Card title={mn.quiz.studentTable}>
@@ -288,6 +349,9 @@ export default async function QuizAnalysisPage({ params, searchParams }: { param
                             <thead>
                               <tr>
                                 <th className={`${thClass} sticky left-0 bg-white`}>{mn.common.name}</th>
+                                <th className={thRightClass}>{mn.quiz.pointsMax}</th>
+                                <th className={thRightClass}>{mn.quiz.pointsGot}</th>
+                                <th className={thRightClass}>{mn.quiz.percent}</th>
                                 {sum.questions.map((x) => (
                                   <th
                                     key={x.question.id}
@@ -295,6 +359,7 @@ export default async function QuizAnalysisPage({ params, searchParams }: { param
                                     className={cn('border-b-2 border-ink-900 px-1.5 py-2 text-center font-heading tabular-nums', x.weak ? 'bg-blush-100 text-red-800' : 'text-ink-900')}
                                   >
                                     {x.question.position}
+                                    <span className="block text-[10px] font-semibold text-slate-500">{Number(x.question.points)}</span>
                                   </th>
                                 ))}
                               </tr>
@@ -303,6 +368,11 @@ export default async function QuizAnalysisPage({ params, searchParams }: { param
                               {shown.map((r) => (
                                 <tr key={r.student.student_id}>
                                   <td className={`${tdClass} sticky left-0 whitespace-nowrap bg-white font-semibold text-ink-900`}>{r.student.name}</td>
+                                  <td className={`${tdClass} text-right tabular-nums text-slate-600`}>{total}</td>
+                                  <td className={`${tdClass} text-right font-bold tabular-nums text-ink-900`}>{r.score ?? ''}</td>
+                                  <td className={cn(tdClass, 'text-right font-bold tabular-nums', low(r.pct) ? 'text-red-700' : 'text-ink-900')}>
+                                    {r.pct === null ? '' : `${r.pct}%`}
+                                  </td>
                                   {sum.questions.map((x) => {
                                     const a = r.student.answers[x.question.id];
                                     return (
@@ -322,7 +392,28 @@ export default async function QuizAnalysisPage({ params, searchParams }: { param
                             </tbody>
                             <tfoot>
                               <tr>
-                                <td className={`${tdClass} sticky left-0 bg-ink-50 font-bold text-ink-900`}>{mn.quiz.classRow}</td>
+                                <td className={`${tdClass} sticky left-0 bg-ink-50 font-bold text-ink-900`}>{mn.quiz.avgPoints}</td>
+                                <td className={`${tdClass} bg-ink-50 text-right tabular-nums text-slate-600`}>{total}</td>
+                                <td className={`${tdClass} bg-ink-50 text-right font-bold tabular-nums text-ink-900`}>{sum.averageScore ?? ''}</td>
+                                <td className={`${tdClass} bg-ink-50 text-right font-bold tabular-nums text-ink-900`}>{sum.average === null ? '' : `${sum.average}%`}</td>
+                                {sum.questions.map((x) => (
+                                  <td key={x.question.id} className="bg-ink-50 px-1.5 py-1.5 text-center text-xs font-bold tabular-nums text-ink-900">
+                                    {x.avgPoints ?? ''}
+                                  </td>
+                                ))}
+                              </tr>
+                              <tr>
+                                <td className={`${tdClass} sticky left-0 bg-ink-50 font-bold text-ink-900`}>{mn.quiz.rightOf}</td>
+                                <td className={`${tdClass} bg-ink-50`} colSpan={3} />
+                                {sum.questions.map((x) => (
+                                  <td key={x.question.id} className="bg-ink-50 px-1.5 py-1.5 text-center text-xs font-bold tabular-nums text-ink-900">
+                                    {`${x.right}/${sum.taken}`}
+                                  </td>
+                                ))}
+                              </tr>
+                              <tr>
+                                <td className={`${tdClass} sticky left-0 bg-ink-50 font-bold text-ink-900`}>{mn.quiz.correctRate}</td>
+                                <td className={`${tdClass} bg-ink-50`} colSpan={3} />
                                 {sum.questions.map((x) => (
                                   <td
                                     key={x.question.id}

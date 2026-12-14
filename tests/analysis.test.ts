@@ -36,12 +36,15 @@ test('a class summary counts only handed-in attempts', () => {
   assert.equal(sum.taken, 2);
   assert.equal(sum.inProgress, 1);
   assert.equal(sum.average, Math.round((100 + 25) / 2));
+  assert.equal(sum.averageScore, 2.5);
   assert.equal(sum.highest, 4);
   assert.equal(sum.lowest, 1);
   assert.deepEqual(sum.bands.map((b) => b.count), [1, 0, 0, 0, 1]);
   assert.deepEqual(sum.levels.map((l) => [l.key, l.pct]), [['remember', 75], ['apply', 50], ['analyze', 50]]);
   assert.deepEqual(sum.rows.map((r) => [r.key, r.pct]), [['1.1', 100], ['1.2', 50]]);
   assert.deepEqual(sum.questions.map((x) => [x.question.id, x.pct, x.weak]), [['a', 100, false], ['b', 50, false], ['c', 50, false], ['d', 50, false]]);
+  // per question: right, wrong, left blank and the mean points of those who handed in
+  assert.deepEqual(sum.questions.map((x) => [x.right, x.wrong, x.blank, x.avgPoints]), [[2, 0, 0, 1], [1, 1, 0, 0.5], [1, 1, 0, 0.5], [1, 0, 1, 0.5]]);
   const dorj = sum.students[1];
   assert.equal(dorj.letter, 'F');
   assert.deepEqual(dorj.levels, { remember: 50, apply: 0, analyze: 0 });
