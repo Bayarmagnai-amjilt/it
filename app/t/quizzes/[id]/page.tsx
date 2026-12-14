@@ -63,7 +63,7 @@ export default async function QuizPage({ params, searchParams }: { params: Promi
         <Card title={mn.quiz.preview}>
           <ol className="space-y-5">
             {quiz.questions.map((q, i) => (
-              <li key={q.id} className="rounded-2xl border-2 border-ink-200 p-4">
+              <li key={q.id} id={`q-${i + 1}`} className="scroll-mt-6 rounded-2xl border-2 border-ink-200 p-4">
                 <div className="mb-3 flex flex-wrap items-center gap-2 text-sm font-bold text-slate-600">
                   <span className="text-ink-900">{fill(mn.quiz.questionN, { n: i + 1 })}</span>
                   <Badge tone="info">{mn.quiz.types[q.type]}</Badge>
@@ -71,6 +71,9 @@ export default async function QuizPage({ params, searchParams }: { params: Promi
                   <Badge>{fill(mn.live.points, { n: Number(q.points) })}</Badge>
                   {q.blueprint_row ? <Badge tone="success">{q.blueprint_row}</Badge> : null}
                   {q.level ? <Badge tone="warning">{`${mn.quiz.levelShort[q.level]} — ${mn.quiz.levels[q.level]}`}</Badge> : null}
+                  <Link href={`${back}/edit#q-${i + 1}`} className={buttonClass('secondary', 'sm', 'ml-auto')}>
+                    ✏️ {mn.quiz.editQuestion}
+                  </Link>
                 </div>
                 <QuestionView question={q} reveal={q.answer_key ? { key: q.answer_key } : null} />
               </li>

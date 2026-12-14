@@ -85,7 +85,7 @@ export function QuizEditor({ initial, answered = false }: { initial: QuizDraft; 
 
       <ol className="space-y-5">
         {draft.questions.map((q, i) => (
-          <li key={q.key}>
+          <li key={q.key} id={`q-${i + 1}`} className="scroll-mt-6">
             <QuestionCard
               q={q}
               index={i}
