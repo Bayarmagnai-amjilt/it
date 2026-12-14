@@ -34,7 +34,7 @@ function Pointer({ angle, distance, size }: { angle: number; distance: number; s
   );
 }
 
-// --- "Унагын зам": the foal walks the grid to its ger ---------------------------
+// --- "Унаганы зам": the foal walks the grid to its ger ---------------------------
 function Foal({ x, y, dir, left, bump }: { x: number; y: number; dir: Dir; left: boolean; bump: boolean }) {
   return (
     <g style={{ transform: `translate(${x}px, ${y}px)`, transition: 'transform 0.22s ease-in-out' }}>
