@@ -34,7 +34,7 @@ export function columnLetter(index: number): string {
 }
 
 /** Excel sheet names: at most 31 characters, none of \ / ? * [ ] : */
-function sheetName(text: string): string {
+export function sheetName(text: string): string {
   return text.replace(/[\\/?*[\]:]/g, ' ').slice(0, 31);
 }
 
@@ -42,7 +42,7 @@ function sheetName(text: string): string {
  * Column widths from the table itself. The title lines above the table (rows
  * before `fromRow`) are left out: they may run across the neighbouring cells.
  */
-function fitColumns(sheet: Worksheet, fromRow: number, min = 6, max = 40): void {
+export function fitColumns(sheet: Worksheet, fromRow: number, min = 6, max = 40): void {
   sheet.columns.forEach((column) => {
     let width = min;
     column.eachCell?.({ includeEmpty: false }, (cell, rowNumber) => {

@@ -96,6 +96,9 @@ export default async function QuizAnalysisPage({ params, searchParams }: { param
             <Link href="/t/quizzes/analysis" className={buttonClass('ghost', 'md')}>
               ← {mn.quiz.analysisHub}
             </Link>
+            <a href={`/api/export/quiz-analysis/${id}`} className={buttonClass('primary', 'md')}>
+              📥 {mn.quiz.excel}
+            </a>
             <Link href={`/t/quizzes/${id}`} className={buttonClass('secondary', 'md')}>
               {mn.quiz.open}
             </Link>
