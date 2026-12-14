@@ -1,4 +1,4 @@
-// "Унагын зам": the foal walks a grid maze to its ger.
+// "Унаганы зам": the foal walks a grid maze to its ger.
 import { Crashed, GoalReached, TooLong, type Dir, type MazeLevel, type MazeStep } from './types.ts';
 
 const DX = [0, 1, 0, -1];

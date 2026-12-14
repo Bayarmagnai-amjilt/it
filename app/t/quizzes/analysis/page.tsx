@@ -53,9 +53,14 @@ export default async function AnalysisHubPage() {
                   </span>
                   {list.length ? <span className="mt-1 block text-xs font-semibold text-slate-500">{formatStamp(list[0].created_at)}</span> : null}
                 </span>
-                <Link href={`/t/quizzes/${quiz.id}/analysis`} className={buttonClass('primary', 'sm')}>
-                  📊 {mn.quiz.analysis}
-                </Link>
+                <span className="flex flex-wrap gap-2">
+                  <a href={`/api/export/quiz-analysis/${quiz.id}`} className={buttonClass('secondary', 'sm')}>
+                    📥 {mn.quiz.excel}
+                  </a>
+                  <Link href={`/t/quizzes/${quiz.id}/analysis`} className={buttonClass('primary', 'sm')}>
+                    📊 {mn.quiz.analysis}
+                  </Link>
+                </span>
               </li>
             ))}
           </ul>

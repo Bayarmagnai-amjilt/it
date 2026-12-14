@@ -24,7 +24,7 @@ export const MAZE_LEVELS: MazeLevel[] = [
   },
   {
     game: 'maze', level: 3, title: 'Ухрах', concept: 'sequence',
-    goal: 'Гэр унагын ард байна. Эргэлгүйгээр хүрч чадах уу?',
+    goal: 'Гэр унаганы ард байна. Эргэлгүйгээр хүрч чадах уу?',
     hint: '«Хойш яв» блок унагыг нүүрээ эргүүлэлгүйгээр ухраана.',
     blocks: [...MOVE_BACK], stars: { three: 3, two: 5 },
     grid: ['######', '#G..S#', '######'], startDir: 1,
@@ -128,7 +128,7 @@ export const BIRD_LEVELS: BirdLevel[] = [
   },
   {
     game: 'bird', level: 4, title: 'Ханын дээгүүр', concept: 'condition',
-    goal: 'Хананы дээгүүр нисээд жимс түүж, үүртээ буу.',
+    goal: 'Ханын дээгүүр нисээд жимс түүж, үүртээ буу.',
     hint: 'y нь 80-аас бага бол дээшээ (90°), үгүй бол баруун тийш (0°). Жимс түүсний дараа 300°.',
     blocks: [...BIRD_XY], stars: { three: 8, two: 10 },
     start: { x: 15, y: 15 }, startHeading: 90, berries: [{ x: 50, y: 80 }], nest: { x: 85, y: 15 },
