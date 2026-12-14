@@ -4579,9 +4579,10 @@ create trigger attempts_extend_lesson after insert on attempts
 -- asked for more: once an exam has started in a lesson, the lesson must not end
 -- by itself until every student in it has finished.
 -- * lesson_exam_running(): the class's exam was started that day, and a student
---   logged into the lesson has not handed it in (a student who has not started
---   yet counts as not finished; on a timed quiz, running out of time counts as
---   finished).
+--   logged into the lesson has not finished it: still writing with time left,
+--   or not started yet (or on an untimed quiz) and active in the last 15
+--   minutes. Running out of time on a timed quiz counts as finished; a login
+--   left behind (nothing for 15 minutes) does not hold the lesson.
 -- * lesson_is_open(): open as before, or past its planned end while its exam is
 --   running. open_lesson_id() and every login check (session_live) use it, so
 --   the class keeps showing "lesson going on", nobody is logged out and
@@ -4608,12 +4609,25 @@ language sql stable security definer set search_path = public as $$
        and exists (
          select 1 from student_sessions ss
           where ss.lesson_session_id = l.id and ss.ended_at is null
+            -- not finished: not handed in, and not out of time on a timed quiz
             and not exists (
               select 1 from attempts a
                where a.quiz_assignment_id = qa.id and a.student_id = ss.student_id
                  and (a.status <> 'in_progress'
                       or (q.duration_min is not null
-                          and now() >= a.started_at + make_interval(mins => q.duration_min))))))
+                          and now() >= a.started_at + make_interval(mins => q.duration_min))))
+            and (
+              -- writing a timed quiz that still has time
+              (q.duration_min is not null
+               and exists (select 1 from attempts a
+                            where a.quiz_assignment_id = qa.id and a.student_id = ss.student_id
+                              and a.status = 'in_progress'))
+              -- not started yet (or an untimed quiz): only while still around, so
+              -- a login left behind does not hold the lesson open
+              or ss.last_seen_at > now() - interval '15 minutes'
+              or exists (select 1 from attempts a join answers an on an.attempt_id = a.id
+                          where a.quiz_assignment_id = qa.id and a.student_id = ss.student_id
+                            and an.answered_at > now() - interval '15 minutes'))))
 $$;
 
 -- Today's lesson, started and not ended by the teacher, within its time or
