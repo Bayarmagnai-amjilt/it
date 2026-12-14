@@ -109,6 +109,17 @@ export async function closeAssignment(fd: FormData): Promise<void> {
   redirect(error ? flashUrl(back, 'error', errorCode(error)) : flashUrl(back, 'ok', 'assignment_closed'));
 }
 
+/** Opens a closed exam again: who handed in stays done, the others can take it. */
+export async function reopenAssignment(fd: FormData): Promise<void> {
+  const id = text(fd, 'assignment_id');
+  const back = safeReturnTo(fd.get('return_to'), '/t/quizzes');
+  if (!isUuid(id)) redirect(back);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc('reopen_assignment', { p_assignment_id: id });
+  if (!error) revalidatePath('/t/quizzes', 'layout');
+  redirect(error ? flashUrl(back, 'error', errorCode(error)) : flashUrl(back, 'ok', 'exam_reopened'));
+}
+
 /** Wipes one student's attempt at an open exam so they can take it again. */
 export async function resetAttempt(fd: FormData): Promise<void> {
   const assignmentId = text(fd, 'assignment_id');

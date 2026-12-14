@@ -5,7 +5,7 @@ import { ConfirmButton } from '@/components/ConfirmButton';
 import { QuestionView } from '@/components/quiz/QuestionView';
 import { Flash } from '@/components/teacher/Flash';
 import { Badge, Button, buttonClass, Card, Field, Input, PageHeader, Select } from '@/components/ui';
-import { archiveQuiz, assignQuiz, closeAssignment, startLive } from '@/features/quizzes/actions';
+import { archiveQuiz, assignQuiz, closeAssignment, reopenAssignment, startLive } from '@/features/quizzes/actions';
 import { requireTeacher } from '@/lib/auth/teacher';
 import { isUuid } from '@/lib/constants';
 import { fill } from '@/lib/errors';
@@ -195,6 +195,14 @@ export default async function QuizPage({ params, searchParams }: { params: Promi
                             <input type="hidden" name="return_to" value={back} />
                             <Button type="submit" size="sm" variant="ghost">
                               {mn.quiz.close}
+                            </Button>
+                          </form>
+                        ) : a.mode === 'self_paced' ? (
+                          <form action={reopenAssignment}>
+                            <input type="hidden" name="assignment_id" value={a.id} />
+                            <input type="hidden" name="return_to" value={back} />
+                            <Button type="submit" size="sm" variant="ghost">
+                              {mn.quiz.reopen}
                             </Button>
                           </form>
                         ) : null}

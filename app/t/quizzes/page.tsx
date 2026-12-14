@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { ConfirmButton } from '@/components/ConfirmButton';
 import { Flash } from '@/components/teacher/Flash';
 import { Badge, Button, buttonClass, Card, EmptyState, PageHeader } from '@/components/ui';
-import { assignMissingExams, assignQuiz } from '@/features/quizzes/actions';
+import { assignMissingExams, assignQuiz, closeAssignment, reopenAssignment } from '@/features/quizzes/actions';
 import { requireTeacher } from '@/lib/auth/teacher';
 import { fill } from '@/lib/errors';
 import type { SearchParams } from '@/lib/params';
@@ -17,8 +17,10 @@ export default async function QuizzesPage({ searchParams }: { searchParams: Sear
   const sp = await searchParams;
   const { data } = await supabase.rpc('my_quizzes');
   const { quizzes = [], classes = [] } = (data ?? {}) as { quizzes?: QuizListItem[]; classes?: ClassExamRow[] };
-  // classes with no open exam that have a quiz of their grade to get
-  const missing = classes.filter((c) => !c.exam && c.suggested);
+  // "start" opens a class's closed exam again when it is the quiz it would get
+  const restart = (c: ClassExamRow) => (c.closed && (!c.suggested || c.closed.quiz_id === c.suggested.id) ? c.closed : null);
+  // classes with no open exam that have a new quiz of their grade to get
+  const missing = classes.filter((c) => !c.exam && c.suggested && !restart(c));
   const missingList = missing.map((c) => `${c.name}: ${c.suggested?.title}`).join('\n');
 
   return (
@@ -90,8 +92,17 @@ export default async function QuizzesPage({ searchParams }: { searchParams: Sear
                   {c.exam ? (
                     <>
                       <span className="block truncate font-bold text-ink-900">{c.exam.quiz_title}</span>
-                      <span className="block text-xs font-semibold text-slate-500">
+                      <span className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-slate-500">
+                        <Badge tone="success">{mn.quiz.examIsOpen}</Badge>
                         {fill(mn.quiz.submittedOf, { n: c.exam.submitted, total: c.students })}
+                      </span>
+                    </>
+                  ) : c.closed ? (
+                    <>
+                      <span className="block truncate font-bold text-ink-900">{c.closed.quiz_title}</span>
+                      <span className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-slate-500">
+                        <Badge>{mn.quiz.examIsClosed}</Badge>
+                        {fill(mn.quiz.submittedOf, { n: c.closed.submitted, total: c.students })}
                       </span>
                     </>
                   ) : (
@@ -111,10 +122,27 @@ export default async function QuizzesPage({ searchParams }: { searchParams: Sear
                     {mn.quiz.hostScreen}
                   </Link>
                 ) : null}
-                {c.exam ? (
-                  <Link href={`/t/quizzes/results/${c.exam.id}`} className={buttonClass('secondary', 'sm')}>
+                {c.exam || c.closed ? (
+                  <Link href={`/t/quizzes/results/${(c.exam ?? c.closed)?.id}`} className={buttonClass('secondary', 'sm')}>
                     {mn.quiz.results}
                   </Link>
+                ) : null}
+                {c.exam ? (
+                  <form action={closeAssignment}>
+                    <input type="hidden" name="assignment_id" value={c.exam.id} />
+                    <input type="hidden" name="return_to" value="/t/quizzes" />
+                    <ConfirmButton size="sm" variant="danger" message={fill(mn.quiz.stopConfirm, { class: c.name })}>
+                      {mn.quiz.stopExam}
+                    </ConfirmButton>
+                  </form>
+                ) : restart(c) ? (
+                  <form action={reopenAssignment}>
+                    <input type="hidden" name="assignment_id" value={restart(c)?.id} />
+                    <input type="hidden" name="return_to" value="/t/quizzes" />
+                    <Button type="submit" size="sm">
+                      {mn.quiz.startExam}
+                    </Button>
+                  </form>
                 ) : c.suggested ? (
                   <form action={assignQuiz}>
                     <input type="hidden" name="quiz_id" value={c.suggested.id} />
@@ -123,7 +151,7 @@ export default async function QuizzesPage({ searchParams }: { searchParams: Sear
                     <input type="hidden" name="show_correct" value="after_submit" />
                     <input type="hidden" name="return_to" value="/t/quizzes" />
                     <Button type="submit" size="sm">
-                      {mn.quiz.openOne}
+                      {mn.quiz.startExam}
                     </Button>
                   </form>
                 ) : null}
