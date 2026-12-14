@@ -1,11 +1,15 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { ConfirmButton } from '@/components/ConfirmButton';
+import { Flash } from '@/components/teacher/Flash';
 import { Alert, Badge, buttonClass, Card, cn, EmptyState, PageHeader, tableClass, tdClass, thClass, thRightClass } from '@/components/ui';
 import { requireTeacher } from '@/lib/auth/teacher';
 import { isUuid, LOW_PERCENT } from '@/lib/constants';
 import { fill } from '@/lib/errors';
+import { resetAttempt } from '@/features/quizzes/actions';
 import { formatStamp } from '@/lib/mn/dates';
+import type { SearchParams } from '@/lib/params';
 import { summarizeClass, type GroupShare } from '@/lib/quiz/analysis';
 import { BLOOM_LEVELS, type BloomLevel, type QuizAnalysis } from '@/lib/quiz/types';
 import { mn } from '@/locales/mn';
@@ -59,9 +63,12 @@ function Shares({ items, label }: { items: GroupShare[]; label: (key: string) =>
   );
 }
 
-export default async function QuizAnalysisPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function QuizAnalysisPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SearchParams }) {
   const { id } = await params;
   if (!isUuid(id)) notFound();
+  const sp = await searchParams;
+  const now = Date.now();
+  const back = `/t/quizzes/${id}/analysis`;
   const { supabase } = await requireTeacher();
   const { data } = await supabase.rpc('quiz_analysis', { p_quiz_id: id });
   const analysis = data as QuizAnalysis | null;
@@ -95,6 +102,7 @@ export default async function QuizAnalysisPage({ params }: { params: Promise<{ i
           </>
         }
       />
+      <Flash params={sp} />
 
       {!tagged ? (
         <div className="mb-6">
@@ -121,6 +129,8 @@ export default async function QuizAnalysisPage({ params }: { params: Promise<{ i
               const sum = summarizeClass(questions, c.students, total);
               const weak = sum.questions.filter((x) => x.weak);
               const shown = sum.students.filter((r) => r.student.status);
+              // a student's attempt can be wiped for a retake while the exam is open
+              const retakable = c.mode === 'self_paced' && (!c.closes_at || new Date(c.closes_at).getTime() > now);
               return (
                 <section key={c.assignment_id} id={`a-${c.assignment_id}`} className="scroll-mt-6 space-y-6">
                   <div className="flex flex-wrap items-center gap-3 border-b-[3px] border-ink-900 pb-2">
@@ -202,6 +212,7 @@ export default async function QuizAnalysisPage({ params }: { params: Promise<{ i
                                     {mn.quiz.levelShort[l]}
                                   </th>
                                 ))}
+                                {retakable ? <th className={thClass} /> : null}
                               </tr>
                             </thead>
                             <tbody>
@@ -226,6 +237,20 @@ export default async function QuizAnalysisPage({ params }: { params: Promise<{ i
                                       </td>
                                     );
                                   })}
+                                  {retakable ? (
+                                    <td className={`${tdClass} text-right`}>
+                                      {r.student.attempts > 0 ? (
+                                        <form action={resetAttempt}>
+                                          <input type="hidden" name="assignment_id" value={c.assignment_id} />
+                                          <input type="hidden" name="student_id" value={r.student.student_id} />
+                                          <input type="hidden" name="return_to" value={back} />
+                                          <ConfirmButton size="sm" variant="ghost" message={fill(mn.quiz.retakeConfirm, { name: r.student.name })}>
+                                            🔄 {mn.quiz.retake}
+                                          </ConfirmButton>
+                                        </form>
+                                      ) : null}
+                                    </td>
+                                  ) : null}
                                 </tr>
                               ))}
                             </tbody>
@@ -245,6 +270,7 @@ export default async function QuizAnalysisPage({ params }: { params: Promise<{ i
                                       </td>
                                     );
                                   })}
+                                  {retakable ? <td className={tdClass} /> : null}
                                 </tr>
                               </tfoot>
                             ) : null}

@@ -109,6 +109,20 @@ export async function closeAssignment(fd: FormData): Promise<void> {
   redirect(error ? flashUrl(back, 'error', errorCode(error)) : flashUrl(back, 'ok', 'assignment_closed'));
 }
 
+/** Wipes one student's attempt at an open exam so they can take it again. */
+export async function resetAttempt(fd: FormData): Promise<void> {
+  const assignmentId = text(fd, 'assignment_id');
+  const studentId = text(fd, 'student_id');
+  const back = safeReturnTo(fd.get('return_to'), '/t/quizzes');
+  if (!isUuid(assignmentId) || !isUuid(studentId)) redirect(flashUrl(back, 'error', 'invalid'));
+  const supabase = await createClient();
+  const { error } = await supabase.rpc('reset_attempt', { p_assignment_id: assignmentId, p_student_id: studentId });
+  if (!error) revalidatePath('/t/quizzes', 'layout');
+  // back to the same class on the page
+  const url = error ? flashUrl(back, 'error', errorCode(error)) : flashUrl(back, 'ok', 'attempt_reset');
+  redirect(`${url}#a-${assignmentId}`);
+}
+
 /** Opens the lobby of a live game and sends the teacher to the projector screen. */
 export async function startLive(fd: FormData): Promise<void> {
   const quizId = text(fd, 'quiz_id');
