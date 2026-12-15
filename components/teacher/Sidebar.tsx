@@ -18,7 +18,7 @@ const ITEMS: { href: string; label: string; icon: string; soon?: boolean }[] = [
   { href: '/t/games', label: mn.nav.games, icon: '🧩' },
   { href: '/t/practice', label: mn.nav.practice, icon: '⌨️', soon: true },
   { href: '/t/scratch', label: mn.nav.scratch, icon: '🐱', soon: true },
-  { href: '/t/lessons', label: mn.nav.lessons, icon: '🖥️', soon: true },
+  { href: '/t/lessons', label: mn.nav.lessons, icon: '🖥️' },
   { href: '/t/reports/export', label: mn.nav.reports, icon: '📥' },
   { href: '/t/settings', label: mn.nav.settings, icon: '⚙️' },
 ];
