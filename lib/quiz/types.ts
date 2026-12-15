@@ -110,6 +110,8 @@ export interface ClassExamRow {
   exam: { id: string; quiz_id: string; quiz_title: string; submitted: number } | null;
   live: { id: string; quiz_title: string } | null;
   suggested: { id: string; title: string } | null;
+  /** no exam open: the class's latest one, which "start" opens again */
+  closed?: { id: string; quiz_id: string; quiz_title: string; closes_at: string | null; submitted: number } | null;
 }
 
 export interface Distribution {
