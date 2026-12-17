@@ -133,12 +133,15 @@ export default async function QuizAnalysisPage({ params, searchParams }: { param
               const weak = sum.questions.filter((x) => x.weak);
               const shown = sum.students.filter((r) => r.student.status);
               // a student's attempt can be wiped for a retake while the exam is open
-              const retakable = c.mode === 'self_paced' && (!c.closes_at || new Date(c.closes_at).getTime() > now);
+              // any exam (not a live game) can be given again; a closed one is opened again for it
+              const retakable = c.mode === 'self_paced';
+              const closed = retakable && Boolean(c.closes_at) && new Date(c.closes_at ?? 0).getTime() <= now;
               return (
                 <section key={c.assignment_id} id={`a-${c.assignment_id}`} className="scroll-mt-6 space-y-6">
                   <div className="flex flex-wrap items-center gap-3 border-b-[3px] border-ink-900 pb-2">
                     <h2 className="text-2xl font-extrabold text-ink-900">{c.class_name}</h2>
                     <Badge tone={c.mode === 'live' ? 'warning' : 'info'}>{mn.quiz.modes[c.mode]}</Badge>
+                    {retakable ? <Badge tone={closed ? 'neutral' : 'success'}>{closed ? mn.quiz.examIsClosed : mn.quiz.examIsOpen}</Badge> : null}
                     <span className="text-sm font-semibold text-slate-500">{formatStamp(c.created_at)}</span>
                     <Link href={`/t/quizzes/results/${c.assignment_id}`} className={buttonClass('ghost', 'sm', 'ml-auto')}>
                       {mn.quiz.results} →
@@ -308,7 +311,12 @@ export default async function QuizAnalysisPage({ params, searchParams }: { param
                                           <input type="hidden" name="assignment_id" value={c.assignment_id} />
                                           <input type="hidden" name="student_id" value={r.student.student_id} />
                                           <input type="hidden" name="return_to" value={back} />
-                                          <ConfirmButton size="sm" variant="ghost" message={fill(mn.quiz.retakeConfirm, { name: r.student.name })}>
+                                          {closed ? <input type="hidden" name="reopen" value="1" /> : null}
+                                          <ConfirmButton
+                                            size="sm"
+                                            variant="ghost"
+                                            message={fill(closed ? mn.quiz.retakeConfirmClosed : mn.quiz.retakeConfirm, { name: r.student.name, class: c.class_name })}
+                                          >
                                             🔄 {mn.quiz.retake}
                                           </ConfirmButton>
                                         </form>
