@@ -120,18 +120,26 @@ export async function reopenAssignment(fd: FormData): Promise<void> {
   redirect(error ? flashUrl(back, 'error', errorCode(error)) : flashUrl(back, 'ok', 'exam_reopened'));
 }
 
-/** Wipes one student's attempt at an open exam so they can take it again. */
+/**
+ * Wipes one student's attempt so they can take the exam again. A closed exam
+ * (reopen=1) is opened again for the class first: a student cannot take a closed one.
+ */
 export async function resetAttempt(fd: FormData): Promise<void> {
   const assignmentId = text(fd, 'assignment_id');
   const studentId = text(fd, 'student_id');
   const back = safeReturnTo(fd.get('return_to'), '/t/quizzes');
   if (!isUuid(assignmentId) || !isUuid(studentId)) redirect(flashUrl(back, 'error', 'invalid'));
+  const reopen = text(fd, 'reopen') === '1';
   const supabase = await createClient();
+  // back to the same class on the page
+  const done = (url: string) => redirect(`${url}#a-${assignmentId}`);
+  if (reopen) {
+    const { error } = await supabase.rpc('reopen_assignment', { p_assignment_id: assignmentId });
+    if (error) done(flashUrl(back, 'error', errorCode(error)));
+  }
   const { error } = await supabase.rpc('reset_attempt', { p_assignment_id: assignmentId, p_student_id: studentId });
   if (!error) revalidatePath('/t/quizzes', 'layout');
-  // back to the same class on the page
-  const url = error ? flashUrl(back, 'error', errorCode(error)) : flashUrl(back, 'ok', 'attempt_reset');
-  redirect(`${url}#a-${assignmentId}`);
+  done(error ? flashUrl(back, 'error', errorCode(error)) : flashUrl(back, 'ok', reopen ? 'attempt_reset_reopened' : 'attempt_reset'));
 }
 
 /** Opens the lobby of a live game and sends the teacher to the projector screen. */
