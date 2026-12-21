@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ClassLogo } from '@/components/ClassLogo';
+import { ConfirmButton } from '@/components/ConfirmButton';
 import { DeleteClassForm } from '@/components/teacher/DeleteClassForm';
 import { Flash } from '@/components/teacher/Flash';
 import { LessonButtons } from '@/components/teacher/LessonButtons';
@@ -17,6 +18,7 @@ import {
   setClassStatus,
   transferStudent,
   updateClassSettings,
+  updateStudent,
 } from '@/features/classes/actions';
 import { requireTeacher } from '@/lib/auth/teacher';
 import { CLASS_COLORS, isUuid } from '@/lib/constants';
@@ -147,6 +149,29 @@ export default async function ClassDetailPage({
                           <Link href={`/t/students/${s.student_id}`} className="font-bold text-ink-900 hover:text-brand-600 hover:underline">
                             {displayName(s)}
                           </Link>
+                          <details className="mt-1">
+                            <summary className="cursor-pointer select-none text-xs font-bold text-brand-600 hover:underline">{mn.classes.editStudent}</summary>
+                            <form action={updateStudent} className="mt-2 flex flex-wrap items-end gap-2">
+                              <input type="hidden" name="student_id" value={s.student_id} />
+                              <input type="hidden" name="return_to" value={back} />
+                              <Field label={mn.students.firstName}>
+                                <Input name="first_name" defaultValue={s.first_name} maxLength={60} required className="h-9 w-40" />
+                              </Field>
+                              <Field label={mn.students.familyInitial}>
+                                <Input name="family_initial" defaultValue={s.family_initial ?? ''} maxLength={1} className="h-9 w-14" />
+                              </Field>
+                              <Field label={mn.students.gender}>
+                                <Select name="gender" defaultValue={s.gender ?? ''} className="h-9 w-28">
+                                  <option value="">—</option>
+                                  <option value="male">{mn.students.male}</option>
+                                  <option value="female">{mn.students.female}</option>
+                                </Select>
+                              </Field>
+                              <Button type="submit" size="sm">
+                                {mn.common.save}
+                              </Button>
+                            </form>
+                          </details>
                         </td>
                         <td className={tdClass}>
                           <div className="flex flex-wrap gap-1">
@@ -190,6 +215,13 @@ export default async function ClassDetailPage({
                                 </Button>
                               </form>
                             ) : null}
+                            <form action={removeStudent}>
+                              <input type="hidden" name="student_id" value={s.student_id} />
+                              <input type="hidden" name="return_to" value={back} />
+                              <ConfirmButton size="sm" variant="danger" message={fill(mn.classes.removeStudentConfirm, { name: displayName(s) })}>
+                                {mn.classes.removeStudent}
+                              </ConfirmButton>
+                            </form>
                           </div>
                         </td>
                       </tr>
@@ -199,7 +231,8 @@ export default async function ClassDetailPage({
               </div>
             )}
 
-            <form action={addStudent} className="mt-5 grid gap-3 border-t-2 border-dashed border-ink-200 pt-4 sm:grid-cols-[1fr_6rem_8rem_auto] sm:items-end">
+            <h3 className="mt-5 border-t-2 border-dashed border-ink-200 pt-4 font-extrabold text-ink-900">+ {mn.classes.addStudentTitle}</h3>
+            <form action={addStudent} className="mt-2 grid gap-3 sm:grid-cols-[1fr_6rem_8rem_auto] sm:items-end">
               <input type="hidden" name="class_id" value={id} />
               <Field label={mn.students.firstName}>
                 <Input name="first_name" maxLength={60} required />
@@ -218,29 +251,6 @@ export default async function ClassDetailPage({
             </form>
           </Card>
 
-          {roster.length > 0 ? (
-            <Card title={mn.classes.removeTitle}>
-              <p className="mb-3 text-sm text-slate-600">{mn.classes.removeHint}</p>
-              <form action={removeStudent} className="flex flex-wrap items-end gap-3">
-                <input type="hidden" name="return_to" value={back} />
-                <Field label={mn.common.student}>
-                  <Select name="student_id" required defaultValue="">
-                    <option value="" disabled>
-                      —
-                    </option>
-                    {roster.map((s) => (
-                      <option key={s.student_id} value={s.student_id}>
-                        {displayName(s)}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-                <Button type="submit" variant="danger">
-                  {mn.classes.removeButton}
-                </Button>
-              </form>
-            </Card>
-          ) : null}
         </div>
 
         {/* ---- settings column ---- */}
